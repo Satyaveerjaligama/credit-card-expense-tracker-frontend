@@ -1,0 +1,165 @@
+import { NextResponse } from 'next/server';
+import jwt from 'jsonwebtoken';
+import { connectDB } from './db';
+import User from './models/User';
+
+function getJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('Configuration Error: JWT_SECRET is not defined in environment variables.');
+  }
+  return secret;
+}
+
+/**
+ * Sign a JWT token for the given user ID.
+ */
+export function signToken(id) {
+  return jwt.sign({ id: String(id) }, getJwtSecret(), {
+    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  });
+}
+
+/**
+ * Format user document for API responses.
+ */
+export function formatUserResponse(user, includeCreatedAt = false) {
+  const formatted = {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    cardName: user.cardName,
+    cardLast4: user.cardLast4,
+    maskedCardNumber: user.maskedCardNumber,
+    cardLimit: user.cardLimit,
+    personalLimit: user.personalLimit,
+    alertThreshold: user.alertThreshold,
+    billingCycleDay: user.billingCycleDay,
+    currency: user.currency,
+    currencySymbol: user.currencySymbol,
+  };
+
+  if (includeCreatedAt) {
+    formatted.createdAt = user.createdAt;
+  }
+
+  return formatted;
+}
+
+/**
+ * Format transaction document for API responses.
+ */
+export function formatTransactionResponse(t, includeCreatedAt = false) {
+  const formatted = {
+    _id: t._id,
+    amount: t.amount,
+    merchant: t.merchant,
+    category: t.category,
+    date: t.date,
+    paymentMethod: t.paymentMethod,
+    source: t.source,
+    billingMonth: t.billingMonth,
+    notes: t.notes,
+  };
+
+  if (includeCreatedAt) {
+    formatted.createdAt = t.createdAt;
+  }
+
+  return formatted;
+}
+
+/**
+ * Authenticate an incoming NextRequest via Bearer token or `token` cookie.
+ * Returns `{ user }` on success or `{ errorResponse }` on 401 failure.
+ */
+export async function authenticateRequest(request) {
+  let token = null;
+
+  const authHeader = request.headers.get('authorization');
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.split(' ')[1];
+  } else if (request.cookies && typeof request.cookies.get === 'function') {
+    token = request.cookies.get('token')?.value || null;
+  }
+
+  if (!token) {
+    return {
+      errorResponse: NextResponse.json(
+        { success: false, message: 'Access denied. Please log in to continue.' },
+        { status: 401 }
+      ),
+    };
+  }
+
+  try {
+    await connectDB();
+    const decoded = jwt.verify(token, getJwtSecret());
+    const user = await User.findById(decoded.id).select('-password');
+
+    if (!user) {
+      return {
+        errorResponse: NextResponse.json(
+          { success: false, message: 'The user belonging to this token no longer exists.' },
+          { status: 401 }
+        ),
+      };
+    }
+
+    return { user };
+  } catch {
+    return {
+      errorResponse: NextResponse.json(
+        { success: false, message: 'Invalid or expired session. Please log in again.' },
+        { status: 401 }
+      ),
+    };
+  }
+}
+
+/**
+ * Safely parse JSON request body.
+ */
+export async function parseJsonBody(request) {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Centralized API error handler mirroring the original Express errorHandler.
+ */
+export function handleApiError(err) {
+  console.error('Unhandled API Error:', err);
+
+  let statusCode = 500;
+  let message = err?.message || 'Internal Server Error';
+
+  if (err?.code === 11000) {
+    statusCode = 400;
+    const field = err.keyValue ? Object.keys(err.keyValue)[0] : 'field';
+    message = `An account with this ${field} already exists.`;
+  } else if (err?.name === 'ValidationError') {
+    statusCode = 400;
+    message = Object.values(err.errors || {})
+      .map((val) => val.message)
+      .join(', ');
+  } else if (err?.name === 'CastError') {
+    statusCode = 400;
+    message = `Invalid ${err.path || 'identifier'}`;
+  } else if (err?.name === 'JsonWebTokenError' || err?.name === 'TokenExpiredError') {
+    statusCode = 401;
+    message = 'Invalid authentication token';
+  }
+
+  return NextResponse.json(
+    {
+      success: false,
+      message,
+      ...(process.env.NODE_ENV === 'development' && err?.stack ? { stack: err.stack } : {}),
+    },
+    { status: statusCode }
+  );
+}

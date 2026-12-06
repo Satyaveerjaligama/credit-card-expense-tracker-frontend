@@ -1,4 +1,5 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '/swipesense';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || `${BASE_PATH}/api`;
 
 /**
  * Universal fetch wrapper that handles JSON formatting, JWT token injection, and errors
