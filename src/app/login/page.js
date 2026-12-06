@@ -203,7 +203,7 @@ export default function LoginPage() {
         </div>
 
         {/* Security Footer */}
-        <div
+        {/* <div
           style={{
             marginTop: '1.75rem',
             paddingTop: '1rem',
@@ -218,7 +218,7 @@ export default function LoginPage() {
         >
           <ShieldCheck size={14} color="var(--sage-500)" />
           <span>AES-256 & Bcrypt Protected Session</span>
-        </div>
+        </div> */}
       </div>
     </div>
   );

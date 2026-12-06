@@ -173,7 +173,7 @@ export default function LimitsPage() {
       <PageHeader
         icon={SlidersHorizontal}
         title="Configure Spending Limits & Alerts"
-        description="Set your total bank credit limit, personal budget ceiling, and proactive warning threshold."
+        // description="Set your total bank credit limit, personal budget ceiling, and proactive warning threshold."
       />
 
 
@@ -315,7 +315,7 @@ export default function LimitsPage() {
             </div>
 
             {/* Billing Cycle Day */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', alignItems: "center" }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', alignItems: "start" }}>
               <div className="form-group">
                 <label className="form-label" htmlFor="input-billing-day">
                   Billing Cycle Start Day
@@ -339,7 +339,7 @@ export default function LimitsPage() {
                     <span>{fieldErrors.billingCycleDay}</span>
                   </div>
                 )}
-                <span className="form-hint">Day of month (1 to 28)</span>
+                {/* <span className="form-hint">Day of month (1 to 28)</span> */}
               </div>
 
               <div className="form-group">
@@ -354,7 +354,7 @@ export default function LimitsPage() {
                   icon={Coins}
                   width="100%"
                 />
-                <span className="form-hint">Display currency</span>
+                {/* <span className="form-hint">Display currency</span> */}
               </div>
             </div>
 

@@ -101,9 +101,9 @@ export default function TrackingGuideModal({ isOpen, onClose }) {
                 How Credit Card Spending is Tracked
               </h2>
             </div>
-            <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>
+            {/* <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>
               Production architectures to automatically feed credit card expenses into your MongoDB database.
-            </p>
+            </p> */}
           </div>
           <button
             onClick={onClose}
@@ -237,7 +237,7 @@ export default function TrackingGuideModal({ isOpen, onClose }) {
         >
           <Shield size={18} color="var(--slate-blue-500)" />
           <div style={{ fontSize: '0.775rem', color: 'var(--slate-blue-700)' }}>
-            <strong>Production Data Protection:</strong> All private transaction notes and card identifiers are encrypted in the database using <strong>AES-256-GCM</strong> cryptography with unique initialization vectors.
+            <strong>Data Protection:</strong> All private transaction notes and card identifiers are encrypted in the database using <strong>AES-256-GCM</strong> cryptography with unique initialization vectors.
           </div>
         </div>
 

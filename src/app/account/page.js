@@ -242,7 +242,7 @@ export default function AccountPage() {
           </div>
 
           {/* Production Security Card */}
-          <div className="card" style={{ padding: '1.5rem', backgroundColor: 'var(--slate-blue-50)', borderColor: '#D7E2F0' }}>
+          {/* <div className="card" style={{ padding: '1.5rem', backgroundColor: 'var(--slate-blue-50)', borderColor: '#D7E2F0' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem' }}>
               <ShieldCheck size={20} color="var(--slate-blue-700)" />
               <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--slate-blue-700)' }}>
@@ -270,7 +270,7 @@ export default function AccountPage() {
                 </span>
               </div>
             </div>
-          </div>
+          </div> */}
         </div>
 
         {/* Right Column: Update Password Form */}

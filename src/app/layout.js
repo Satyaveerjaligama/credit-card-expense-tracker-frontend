@@ -39,11 +39,11 @@ export default function RootLayout({ children }) {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)' }}>
+                {/* <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)' }}>
                   SwipeSense
-                </span>
+                </span> */}
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  © 2026 Production Credit Expense Tracker
+                  © 2026 SwipeSense
                 </span>
               </div>
 

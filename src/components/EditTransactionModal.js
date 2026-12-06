@@ -445,7 +445,7 @@ export default function EditTransactionModal({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', flexWrap: 'wrap', gap: '0.35rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                 <label className="form-label" htmlFor="edit-expense-notes" style={{ marginBottom: 0 }}>
-                  Private Note / Memo
+                  Description
                 </label>
                 {isNotesModified && (
                   <span className="badge badge-amber" style={{ fontSize: '0.65rem', padding: '0.1rem 0.35rem' }}>
@@ -453,7 +453,7 @@ export default function EditTransactionModal({
                   </span>
                 )}
               </div>
-              <span
+              {/* <span
                 style={{
                   fontSize: '0.7rem',
                   color: 'var(--sage-700)',
@@ -466,7 +466,7 @@ export default function EditTransactionModal({
               >
                 <Lock size={11} />
                 <span>AES-256 Encrypted in DB</span>
-              </span>
+              </span> */}
             </div>
             <input
               type="text"

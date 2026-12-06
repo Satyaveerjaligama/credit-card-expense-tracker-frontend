@@ -333,9 +333,9 @@ export default function AddTransactionModal({ isOpen, onClose, onSuccess, curren
             <div className="form-group" style={{ marginBottom: '1.25rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem' }}>
                 <label className="form-label" htmlFor="expense-notes" style={{ marginBottom: 0 }}>
-                  Private Note / Memo
+                  Description
                 </label>
-                <span
+                {/* <span
                   style={{
                     fontSize: '0.7rem',
                     color: 'var(--sage-700)',
@@ -347,7 +347,7 @@ export default function AddTransactionModal({ isOpen, onClose, onSuccess, curren
                 >
                   <Lock size={11} />
                   <span>AES-256 Encrypted in DB</span>
-                </span>
+                </span> */}
               </div>
               <input
                 type="text"

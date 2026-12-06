@@ -168,7 +168,7 @@ export default function Navbar() {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.55rem',
-                    padding: '0.32rem 0.85rem 0.32rem 0.38rem',
+                    padding: '0.32rem',
                     borderRadius: 'var(--radius-full)',
                     textDecoration: 'none',
                     color: 'var(--text-main)',
@@ -202,34 +202,6 @@ export default function Navbar() {
                     }}
                   >
                     {user?.name ? user.name[0].toUpperCase() : <User size={14} />}
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
-                    <span
-                      style={{
-                        fontSize: '0.66rem',
-                        fontWeight: 600,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em',
-                        color: isAccountActive ? 'var(--sage-600)' : 'var(--text-faint)',
-                      }}
-                      className="account-label"
-                    >
-                      Account
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '0.825rem',
-                        fontWeight: 600,
-                        color: isAccountActive ? 'var(--sage-700)' : 'var(--text-main)',
-                        maxWidth: '120px',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                      className="account-user-name"
-                    >
-                      {user?.name || 'My Profile'}
-                    </span>
                   </div>
                 </Link>
 
