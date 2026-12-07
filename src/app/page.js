@@ -20,7 +20,6 @@ import {
   Mail,
   HelpCircle,
   Search,
-  Filter,
   Trash2,
   Pencil,
   Lock,
@@ -68,7 +67,6 @@ export default function DashboardPage() {
 
   // Filters
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, totalCount: 0 });
 
@@ -89,7 +87,6 @@ export default function DashboardPage() {
         api.getLimitsOverview(),
         api.getTransactions({
           search,
-          category: selectedCategory,
           page,
           limit: 15,
         }),
@@ -109,7 +106,7 @@ export default function DashboardPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [search, selectedCategory, page]);
+  }, [search, page]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -186,20 +183,6 @@ export default function DashboardPage() {
 
   // Active warning banner (either from overview calculation or newly triggered)
   const showWarningBanner = alertStatus !== 'SAFE' || bannerAlert;
-
-  const categoriesList = [
-    'All',
-    'Dining',
-    'Shopping',
-    'Groceries',
-    'Utilities',
-    'Travel',
-    'Entertainment',
-    'Healthcare',
-    'Subscriptions',
-    'Fuel',
-    'Other',
-  ];
 
   return (
     <div className="container" style={{ paddingTop: '2rem' }}>
@@ -683,32 +666,6 @@ export default function DashboardPage() {
               style={{ paddingLeft: '32px', fontSize: '0.85rem' }}
             />
           </div>
-        </div>
-
-        {/* Category Filters Pills */}
-        <div
-          style={{
-            display: 'flex',
-            gap: '0.4rem',
-            overflowX: 'auto',
-            paddingBottom: '0.75rem',
-            marginBottom: '1rem',
-          }}
-        >
-          {categoriesList.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`btn btn-sm ${selectedCategory === cat ? 'btn-primary' : 'btn-secondary'}`}
-              style={{
-                borderRadius: 'var(--radius-full)',
-                padding: '0.35rem 0.75rem',
-                fontSize: '0.775rem',
-              }}
-            >
-              {cat}
-            </button>
-          ))}
         </div>
 
         {/* Transactions Table */}

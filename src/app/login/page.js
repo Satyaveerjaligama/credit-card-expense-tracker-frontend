@@ -3,18 +3,24 @@
 import React, { useState } from 'react';
 import NextLink from 'next/link';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import {
   CreditCard,
   ArrowRight,
   ShieldCheck,
-  Sparkles,
   AlertTriangle,
+  Eye,
+  EyeOff,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -36,11 +42,6 @@ export default function LoginPage() {
     }
   };
 
-  const fillDemoAccount = () => {
-    setEmail('demo@example.com');
-    setPassword('Password123!');
-  };
-
   return (
     <div
       style={{
@@ -59,8 +60,25 @@ export default function LoginPage() {
           padding: '2.25rem',
           boxShadow: 'var(--shadow-lg)',
           borderRadius: 'var(--radius-lg)',
+          position: 'relative',
         }}
       >
+        {/* Ephemeral Light/Dark Mode Toggle (not saved) */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem' }}>
+          <button
+            type="button"
+            id="btn-login-theme-toggle"
+            onClick={toggleTheme}
+            className="btn btn-secondary btn-sm"
+            aria-label={theme === 'dark' ? 'Current mode: Dark. Switch to light mode' : 'Current mode: Light. Switch to dark mode'}
+            title={theme === 'dark' ? 'Current: Dark Mode (click for Light)' : 'Current: Light Mode (click for Dark)'}
+            style={{ fontSize: '0.75rem', padding: '0.35rem 0.7rem' }}
+          >
+            {theme === 'dark' ? <Moon size={14} /> : <Sun size={14} />}
+            <span>{theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
+          </button>
+        </div>
+
         {/* Brand Icon & Heading */}
         <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
           <div
@@ -85,44 +103,6 @@ export default function LoginPage() {
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
             Monitor credit card spending & stay below your personal limits
           </p>
-        </div>
-
-        {/* 1-Click Demo Account Quick Fill Pill */}
-        <div
-          style={{
-            backgroundColor: 'var(--sage-50)',
-            border: '1px solid var(--sage-200)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '0.75rem 1rem',
-            marginBottom: '1.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div>
-            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--sage-700)' }}>
-              1 Lakh / 10k Budget Demo
-            </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              Pre-configured with test transactions
-            </div>
-          </div>
-          <button
-            type="button"
-            id="btn-quick-demo-fill"
-            onClick={fillDemoAccount}
-            className="btn btn-secondary btn-sm"
-            style={{
-              fontSize: '0.75rem',
-              padding: '0.35rem 0.65rem',
-              backgroundColor: '#FFFFFF',
-              borderColor: 'var(--sage-300)',
-            }}
-          >
-            <Sparkles size={13} color="var(--sage-600)" />
-            <span>Fill Demo</span>
-          </button>
         </div>
 
         {error && (
@@ -167,15 +147,41 @@ export default function LoginPage() {
             <label className="form-label" htmlFor="login-password">
               Password
             </label>
-            <input
-              type="password"
-              id="login-password"
-              required
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="form-input"
-            />
+            <div style={{ position: 'relative' }}>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                id="login-password"
+                required
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="form-input"
+                style={{ paddingRight: '2.5rem' }}
+              />
+              <button
+                type="button"
+                id="btn-toggle-login-password"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                title={showPassword ? 'Hide password' : 'Show password'}
+                style={{
+                  position: 'absolute',
+                  right: '10px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-faint)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '0.2rem',
+                }}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
           </div>
 
           <button

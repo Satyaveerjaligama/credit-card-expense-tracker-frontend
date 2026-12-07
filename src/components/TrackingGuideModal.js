@@ -4,9 +4,8 @@ import React from 'react';
 import {
   X,
   MessageSquare,
-  Building2,
-  FileSpreadsheet,
   Mail,
+  Receipt,
   Smartphone,
   Shield,
   CheckCircle2,
@@ -17,62 +16,50 @@ export default function TrackingGuideModal({ isOpen, onClose }) {
 
   const trackingOptions = [
     {
-      id: 'sms-sync',
-      title: '1. Bank SMS & Push Notification Listener (Built-in Demo)',
-      tag: 'Most Popular & Real-Time',
+      id: 'email-sync',
+      title: '1. Automated Gmail Sync (Google Apps Script)',
+      tag: 'Automated & On-Demand',
       tagColor: 'badge-sage',
-      icon: MessageSquare,
-      summary:
-        'In India and many regions, banks instantly dispatch an SMS/Push alert for every credit card transaction with the amount, merchant, and card last 4 digits.',
-      howItWorks: [
-        'An Android listener app or iOS Shortcut intercepts incoming transaction SMS from HDFC, ICICI, SBI, Axis, etc.',
-        'The text payload is automatically forwarded via webhook to your backend at /api/transactions/parse-sms.',
-        'Our built-in regex & NLP engine parses amount, merchant name, card last-4, and assigns a category in milliseconds.',
-        'You can also paste any bank SMS directly into our "Parse Bank SMS" tool right now on the Dashboard!',
-      ],
-      pros: 'Instant zero-delay sync, works with all credit cards, no bank credentials required.',
-    },
-    {
-      id: 'account-aggregator',
-      title: '2. RBI Account Aggregator (AA) / Open Banking APIs',
-      tag: 'Enterprise Grade & 100% Automated',
-      tagColor: 'badge-slate',
-      icon: Building2,
-      summary:
-        'Official, consent-based financial data sharing framework regulated by the central bank (e.g., RBI Account Aggregator in India via Setu / Finvu / OneMoney; or Plaid / SaltEdge globally).',
-      howItWorks: [
-        'User authorizes read-only access to their credit card account once via OTP.',
-        'The Account Aggregator delivers periodic or real-time webhooks with verified bank transaction feeds directly into your MongoDB database.',
-      ],
-      pros: 'Zero manual effort, 100% authentic transaction details, exact billing cycle synchronization.',
-    },
-    {
-      id: 'statement-import',
-      title: '3. Monthly E-Statement PDF / CSV Ingestion',
-      tag: 'Great for Bulk Reconciliation',
-      tagColor: 'badge-lavender',
-      icon: FileSpreadsheet,
-      summary:
-        'Download your official monthly statement from your netbanking portal and import all transactions in one click.',
-      howItWorks: [
-        'Upload your statement CSV or PDF into the system.',
-        'The backend parses transaction rows, encrypts notes, and bulk inserts them to keep monthly records pristine.',
-      ],
-      pros: 'Reconciles every penny including bank fees, interest, reward points, and GST.',
-    },
-    {
-      id: 'email-webhook',
-      title: '4. Bank Transaction Email Forwarding Webhook',
-      tag: 'Automated via Cloud Mailer',
-      tagColor: 'badge-amber',
       icon: Mail,
       summary:
-        'Banks send e-transaction confirmation emails. You can configure an automated forwarding filter in Gmail/Outlook to an inbound Express webhook.',
+        'Connect your Gmail using your personal Google Apps Script to automatically sync bank credit card debit alert emails without sharing your login password.',
       howItWorks: [
-        'Setup a rule: If sender contains "alerts@hdfcbank.net" or similar -> auto-forward to your custom ingest webhook (e.g. using SendGrid Inbound Parse or Cloudflare Email Workers).',
-        'Your Express server receives the email JSON, extracts details, and updates the database.',
+        'Generate a revocable Sync Token and copy your Webhook URL in Account Settings (and optionally save your deployed Apps Script Web App URL).',
+        'Schedule the script in Google Apps Script to run daily between 8:00 PM – 9:00 PM, or click "Sync Emails" on the Dashboard anytime for an on-demand billing cycle sync.',
+        'Bank debit emails are parsed for amount, merchant, card last-4, date, and category (OTPs, declined alerts, statements, and refunds are ignored) and deduplicated via the SwipeSense/Synced Gmail label and database ID.',
+        'If newly synced transactions push your cycle spend past your alert threshold, the daily trigger sends you an email summary automatically.',
       ],
-      pros: 'Hands-free, operates completely in the background without needing phone apps.',
+      pros: 'Hands-free daily background sync plus 1-click Dashboard refresh, with built-in duplicate protection.',
+    },
+    {
+      id: 'sms-parser',
+      title: '2. Bank SMS Parser (Built-in)',
+      tag: 'Instant Paste & Extract',
+      tagColor: 'badge-amber',
+      icon: MessageSquare,
+      summary:
+        'Paste any bank credit card transaction SMS directly in SwipeSense to extract the amount, merchant, card last-4 digits, and category in milliseconds.',
+      howItWorks: [
+        'Click "Record Expense" on the Dashboard and switch to the "Parse Bank SMS" tab.',
+        'Paste an incoming transaction SMS from your bank (or test with the built-in HDFC, ICICI, or Axis sample alerts) and click "Extract Transaction Data".',
+        'Review the extracted amount, merchant, card ending, and auto-inferred category, then click "Confirm & Add to DB" to save it.',
+      ],
+      pros: 'Zero external setup required—works immediately with any bank SMS alert.',
+    },
+    {
+      id: 'manual-entry',
+      title: '3. Manual Expense Entry & Billing Cycle Tracking',
+      tag: 'Full Control',
+      tagColor: 'badge-slate',
+      icon: Receipt,
+      summary:
+        'Log expenses manually and monitor real-time spending against both your Bank Credit Limit and Personal Spending Limit across your custom billing cycle.',
+      howItWorks: [
+        'Click "Record Expense" on the Dashboard and enter the amount, merchant, category (11 categories), date, and optional private description.',
+        'Totals are calculated across your configured Billing Cycle Start Day (1–28 in Limit settings) and immediately evaluate WARNING and EXCEEDED threshold alerts.',
+        'Search transactions by merchant, edit details, or delete entries anytime directly from the Dashboard table.',
+      ],
+      pros: 'Complete control over custom descriptions, categories, and instant budget feedback.',
     },
   ];
 

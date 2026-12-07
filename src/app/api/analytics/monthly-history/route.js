@@ -1,11 +1,47 @@
 import { NextResponse } from 'next/server';
 import Transaction from '@/lib/server/models/Transaction';
 import { authenticateRequest, handleApiError } from '@/lib/server/auth';
+import {
+  getBillingCycleScheduleLabel,
+  getRecentBillingCycles,
+} from '@/lib/server/billingCycle';
 
 const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
+
+function formatDateKey(date) {
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function buildCycleLabels(cycleStart, cycleEnd, billingCycleDay) {
+  const startMon = MONTH_NAMES[cycleStart.getMonth()];
+  const endMon = MONTH_NAMES[cycleEnd.getMonth()];
+  const startYr = cycleStart.getFullYear();
+  const endYr = cycleEnd.getFullYear();
+
+  if (billingCycleDay === 1) {
+    return {
+      label: `${startMon} ${String(startYr).slice(-2)}`,
+      fullLabel: `${startMon} ${startYr}`,
+    };
+  }
+
+  const startDay = String(cycleStart.getDate()).padStart(2, '0');
+  const endDay = String(cycleEnd.getDate()).padStart(2, '0');
+
+  const label = `${startMon}–${endMon}`;
+  const fullLabel =
+    startYr === endYr
+      ? `${startDay} ${startMon} – ${endDay} ${endMon} ${endYr}`
+      : `${startDay} ${startMon} ${startYr} – ${endDay} ${endMon} ${endYr}`;
+
+  return { label, fullLabel };
+}
 
 export async function GET(request) {
   try {
@@ -13,73 +49,76 @@ export async function GET(request) {
     if (errorResponse) return errorResponse;
 
     const { searchParams } = new URL(request.url);
-    const monthsBack = parseInt(searchParams.get('months') || '6', 10) || 6;
-    const now = new Date();
+    const cyclesCount = Math.min(24, Math.max(1, parseInt(searchParams.get('months') || '6', 10) || 6));
+    const billingCycleDay = Math.min(28, Math.max(1, parseInt(user.billingCycleDay, 10) || 1));
 
-    const monthKeys = [];
-    for (let i = monthsBack - 1; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const yyyy = d.getFullYear();
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const key = `${yyyy}-${mm}`;
-      monthKeys.push({
-        key,
-        label: `${MONTH_NAMES[d.getMonth()]} ${yyyy.toString().slice(-2)}`,
-        fullLabel: `${MONTH_NAMES[d.getMonth()]} ${yyyy}`,
-        year: yyyy,
-        month: d.getMonth() + 1,
-      });
+    const cycles = getRecentBillingCycles(billingCycleDay, cyclesCount);
+    const rangeStart = cycles[0].cycleStart;
+    const rangeEnd = cycles[cycles.length - 1].cycleEnd;
+
+    const txns = await Transaction.find({
+      user: user._id,
+      date: { $gte: rangeStart, $lte: rangeEnd },
+    })
+      .select('amount date')
+      .lean();
+
+    const cycleStats = cycles.map(() => ({
+      totalSpent: 0,
+      transactionCount: 0,
+      maxExpense: 0,
+    }));
+
+    for (const txn of txns) {
+      const txnTime = new Date(txn.date).getTime();
+      for (let i = 0; i < cycles.length; i++) {
+        if (
+          txnTime >= cycles[i].cycleStart.getTime() &&
+          txnTime <= cycles[i].cycleEnd.getTime()
+        ) {
+          const stat = cycleStats[i];
+          const amt = Number(txn.amount) || 0;
+          stat.totalSpent += amt;
+          stat.transactionCount += 1;
+          if (amt > stat.maxExpense) {
+            stat.maxExpense = amt;
+          }
+          break;
+        }
+      }
     }
-
-    const startDate = new Date(now.getFullYear(), now.getMonth() - (monthsBack - 1), 1);
-
-    const monthlyStats = await Transaction.aggregate([
-      {
-        $match: {
-          user: user._id,
-          date: { $gte: startDate },
-        },
-      },
-      {
-        $group: {
-          _id: '$billingMonth',
-          totalSpent: { $sum: '$amount' },
-          transactionCount: { $sum: 1 },
-          maxExpense: { $max: '$amount' },
-          avgExpense: { $avg: '$amount' },
-        },
-      },
-    ]);
-
-    const statsMap = {};
-    monthlyStats.forEach((stat) => {
-      statsMap[stat._id] = stat;
-    });
 
     const userPersonalLimit = user.personalLimit;
     const userCardLimit = user.cardLimit;
 
-    const history = monthKeys.map((m) => {
-      const stat = statsMap[m.key] || {
-        totalSpent: 0,
-        transactionCount: 0,
-        maxExpense: 0,
-        avgExpense: 0,
-      };
-
+    const history = cycles.map((cycle, idx) => {
+      const stat = cycleStats[idx];
       const total = Math.round(stat.totalSpent * 100) / 100;
+      const avg =
+        stat.transactionCount > 0 ? Math.round((stat.totalSpent / stat.transactionCount) * 100) / 100 : 0;
       const isOverLimit = total > userPersonalLimit;
       const percentOfLimit =
         userPersonalLimit > 0 ? Math.round((total / userPersonalLimit) * 100) : 0;
 
+      const { label, fullLabel } = buildCycleLabels(
+        cycle.cycleStart,
+        cycle.cycleEnd,
+        billingCycleDay
+      );
+      const cycleKey = `${formatDateKey(cycle.cycleStart)}_${formatDateKey(cycle.cycleEnd)}`;
+
       return {
-        monthKey: m.key,
-        label: m.label,
-        fullLabel: m.fullLabel,
+        cycleKey,
+        monthKey: cycleKey,
+        label,
+        fullLabel,
+        cycleStart: cycle.cycleStart.toISOString(),
+        cycleEnd: cycle.cycleEnd.toISOString(),
+        isCurrentCycle: cycle.isCurrent,
         totalSpent: total,
         transactionCount: stat.transactionCount,
-        maxExpense: Math.round((stat.maxExpense || 0) * 100) / 100,
-        avgExpense: Math.round((stat.avgExpense || 0) * 100) / 100,
+        maxExpense: Math.round(stat.maxExpense * 100) / 100,
+        avgExpense: avg,
         personalLimit: userPersonalLimit,
         cardLimit: userCardLimit,
         isOverLimit,
@@ -87,12 +126,13 @@ export async function GET(request) {
       };
     });
 
-    const totalSpentPeriod = history.reduce((sum, h) => sum + h.totalSpent, 0);
-    const avgMonthly = history.length > 0 ? Math.round(totalSpentPeriod / history.length) : 0;
-    const peakMonth = history.reduce(
+    const totalSpentPeriod = Math.round(history.reduce((sum, h) => sum + h.totalSpent, 0) * 100) / 100;
+    const avgCycleSpend = history.length > 0 ? Math.round(totalSpentPeriod / history.length) : 0;
+    const peakCycleItem = history.reduce(
       (max, h) => (h.totalSpent > max.totalSpent ? h : max),
       history[0] || {}
     );
+    const cycleScheduleLabel = getBillingCycleScheduleLabel(billingCycleDay);
 
     return NextResponse.json({
       success: true,
@@ -100,12 +140,18 @@ export async function GET(request) {
         history,
         summary: {
           totalSpentPeriod,
-          avgMonthly,
-          peakMonth: peakMonth.fullLabel || 'N/A',
-          peakAmount: peakMonth.totalSpent || 0,
+          avgCycleSpend,
+          avgMonthly: avgCycleSpend,
+          peakCycle: peakCycleItem.fullLabel || 'N/A',
+          peakMonth: peakCycleItem.fullLabel || 'N/A',
+          peakAmount: peakCycleItem.totalSpent || 0,
           personalLimit: userPersonalLimit,
           cardLimit: userCardLimit,
           currencySymbol: user.currencySymbol,
+          billingCycleDay,
+          cycleScheduleLabel,
+          rangeStart: rangeStart.toISOString(),
+          rangeEnd: rangeEnd.toISOString(),
         },
       },
     });

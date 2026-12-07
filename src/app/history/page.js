@@ -9,69 +9,87 @@ import { formatIndianNumber } from '../../lib/formatters';
 import {
   BarChart3,
   Calendar,
-  TrendingUp,
-  PieChart,
   CheckCircle2,
   AlertTriangle,
-  ArrowUpRight,
-  Shield,
 } from 'lucide-react';
 
 const TIMEFRAME_OPTIONS = [
   {
     value: 3,
-    label: 'Last 3 Months',
-    badge: '3M',
+    label: 'Last 3 Cycles',
+    badge: '3C',
   },
   {
     value: 6,
-    label: 'Last 6 Months',
-    badge: '6M',
+    label: 'Last 6 Cycles',
+    badge: '6C',
   },
   {
     value: 12,
-    label: 'Last 12 Months',
+    label: 'Last 12 Cycles',
     badge: '1Y',
   },
 ];
 
 export default function HistoryPage() {
   const { user, isAuthenticated } = useAuth();
-  const [monthsCount, setMonthsCount] = useState(6);
+  const [cyclesCount, setCyclesCount] = useState(6);
   const [historyData, setHistoryData] = useState([]);
   const [summary, setSummary] = useState(null);
   const [categories, setCategories] = useState([]);
-  const [selectedMonth, setSelectedMonth] = useState('');
+  const [selectedCycle, setSelectedCycle] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTooltip, setActiveTooltip] = useState(null);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      loadHistory();
-    }
-  }, [isAuthenticated, monthsCount]);
+    if (!isAuthenticated) return;
 
-  const loadHistory = async () => {
-    try {
-      setLoading(true);
-      const [histRes, catRes] = await Promise.all([
-        api.getMonthlyHistory(monthsCount),
-        api.getCategoryBreakdown(selectedMonth),
-      ]);
+    let cancelled = false;
+    const categoryParams = selectedCycle
+      ? { startDate: selectedCycle.cycleStart, endDate: selectedCycle.cycleEnd }
+      : { months: cyclesCount };
 
-      if (histRes.success) {
-        setHistoryData(histRes.data.history);
-        setSummary(histRes.data.summary);
-      }
+    Promise.all([
+      api.getMonthlyHistory(cyclesCount),
+      api.getCategoryBreakdown(categoryParams),
+    ])
+      .then(([histRes, catRes]) => {
+        if (cancelled) return;
+        if (histRes.success) {
+          setHistoryData(histRes.data.history);
+          setSummary(histRes.data.summary);
+        }
+        if (catRes.success) {
+          setCategories(catRes.data.categories);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('Failed to load cycle history data:', err);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
 
-      if (catRes.success) {
-        setCategories(catRes.data.categories);
-      }
-    } catch (err) {
-      console.error('Failed to load history data:', err);
-    } finally {
-      setLoading(false);
-    }
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, cyclesCount, selectedCycle]);
+
+  const handleTimeframeChange = (val) => {
+    setLoading(true);
+    setSelectedCycle(null);
+    setCyclesCount(Number(val));
+  };
+
+  const handleToggleCycleSelection = (item) => {
+    setLoading(true);
+    setSelectedCycle((prev) =>
+      prev && prev.cycleKey === item.cycleKey ? null : item
+    );
   };
 
   const currency = summary?.currencySymbol || user?.currencySymbol || '₹';
@@ -94,26 +112,26 @@ export default function HistoryPage() {
   };
 
   const limitY = getY(personalLimit);
+  const tableRows = [...historyData].reverse();
 
   return (
     <div className="container" style={{ paddingTop: '2rem' }}>
       {/* Page Header */}
       <PageHeader
         icon={BarChart3}
-        title="Month-wise Spending History"
-        description="Analyze past spending cycles and monitor budget compliance against your personal limit"
+        title="Cycle-wise Spending History"
+        description="Analyze past billing cycles and monitor budget compliance against your personal limit"
         actions={
           <CustomDropdown
             id="select-history-months"
             label="Timeframe"
             icon={Calendar}
-            value={monthsCount}
-            onChange={(val) => setMonthsCount(Number(val))}
+            value={cyclesCount}
+            onChange={handleTimeframeChange}
             options={TIMEFRAME_OPTIONS}
           />
         }
       />
-
 
       {/* Summary KPI Cards */}
       <div
@@ -126,23 +144,23 @@ export default function HistoryPage() {
       >
         <div className="card" style={{ padding: '1.25rem' }}>
           <span style={{ fontSize: '0.775rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-            Average Monthly Spend
+            Average Cycle Spend
           </span>
           <div style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: '0.25rem' }}>
             {currency}
-            {formatIndianNumber(summary?.avgMonthly || 0)}
+            {formatIndianNumber(summary?.avgCycleSpend ?? summary?.avgMonthly ?? 0)}
           </div>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-faint)' }}>
-            Over {monthsCount} months
+            Over {cyclesCount} billing cycles
           </span>
         </div>
 
         <div className="card" style={{ padding: '1.25rem' }}>
           <span style={{ fontSize: '0.775rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-            Peak Spending Month
+            Peak Spending Cycle
           </span>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: '0.25rem', color: 'var(--text-main)' }}>
-            {summary?.peakMonth || '—'}
+          <div style={{ fontSize: '1.2rem', fontWeight: 800, marginTop: '0.35rem', color: 'var(--text-main)' }}>
+            {summary?.peakCycle || summary?.peakMonth || '—'}
           </div>
           <span style={{ fontSize: '0.75rem', color: 'var(--rose-600)', fontWeight: 600 }}>
             {currency}
@@ -172,7 +190,7 @@ export default function HistoryPage() {
             {formatIndianNumber(summary?.totalSpentPeriod || 0)}
           </div>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-faint)' }}>
-            Total credit debits recorded
+            Across {cyclesCount} billing cycles
           </span>
         </div>
       </div>
@@ -190,14 +208,15 @@ export default function HistoryPage() {
           }}
         >
           <div>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 700 }}>Monthly Expense Graph</h2>
+            <h2 style={{ fontSize: '1.2rem', fontWeight: 700 }}>Billing Cycle Expense Graph</h2>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              Red bars indicate months where spending crossed your {currency}{formatIndianNumber(personalLimit)} limit
+              Red bars indicate billing cycles where spending crossed your {currency}
+              {formatIndianNumber(personalLimit)} limit. Click a bar to filter category breakdown.
             </p>
           </div>
 
           {/* Graph Legend */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', fontSize: '0.8rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', fontSize: '0.8rem', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <div style={{ width: '12px', height: '12px', borderRadius: '3px', backgroundColor: 'var(--sage-400)' }} />
               <span>Within Limit</span>
@@ -270,7 +289,7 @@ export default function HistoryPage() {
 
             {/* Bars */}
             {historyData.map((item, idx) => {
-              const barCount = historyData.length;
+              const barCount = historyData.length || 1;
               const availableWidth = graphWidth - paddingX * 2;
               const slotWidth = availableWidth / barCount;
               const barWidth = Math.min(48, slotWidth * 0.55);
@@ -278,12 +297,14 @@ export default function HistoryPage() {
               const y = getY(item.totalSpent);
               const barHeight = Math.max(4, graphHeight - paddingY - y);
               const isOver = item.totalSpent > personalLimit;
+              const isSelected = selectedCycle?.cycleKey === item.cycleKey;
 
               return (
                 <g
-                  key={item.monthKey}
+                  key={item.cycleKey || item.monthKey}
                   onMouseEnter={() => setActiveTooltip({ ...item, x: x + barWidth / 2, y })}
                   onMouseLeave={() => setActiveTooltip(null)}
+                  onClick={() => handleToggleCycleSelection(item)}
                   style={{ cursor: 'pointer' }}
                 >
                   <rect
@@ -293,8 +314,14 @@ export default function HistoryPage() {
                     height={barHeight}
                     rx="6"
                     fill={isOver ? 'url(#roseGrad)' : 'url(#sageGrad)'}
-                    stroke={isOver ? 'var(--rose-400)' : 'var(--sage-400)'}
-                    strokeWidth="1.2"
+                    stroke={
+                      isSelected
+                        ? 'var(--text-main)'
+                        : isOver
+                        ? 'var(--rose-400)'
+                        : 'var(--sage-400)'
+                    }
+                    strokeWidth={isSelected ? '2.2' : '1.2'}
                     style={{ transition: 'all 0.3s ease' }}
                   />
 
@@ -313,14 +340,14 @@ export default function HistoryPage() {
                       : item.totalSpent}
                   </text>
 
-                  {/* Month Label */}
+                  {/* Cycle Label */}
                   <text
                     x={x + barWidth / 2}
                     y={graphHeight - paddingY + 18}
                     textAnchor="middle"
-                    fontSize="11"
-                    fontWeight="600"
-                    fill="var(--text-muted)"
+                    fontSize={cyclesCount > 6 ? '9.5' : '11'}
+                    fontWeight={item.isCurrentCycle || isSelected ? '700' : '600'}
+                    fill={isSelected ? 'var(--sage-700)' : 'var(--text-muted)'}
                   >
                     {item.label}
                   </text>
@@ -354,6 +381,8 @@ export default function HistoryPage() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
               fontSize: '0.85rem',
             }}
           >
@@ -377,44 +406,64 @@ export default function HistoryPage() {
         )}
       </div>
 
-      {/* Grid: Month Breakdown Table & Category Breakdown */}
+      {/* Grid: Cycle Breakdown Table & Category Breakdown */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem' }}>
-        {/* Monthly Breakdown Table */}
+        {/* Billing Cycles Breakdown Table */}
         <div className="card" style={{ padding: '1.5rem' }}>
           <h2 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '1rem' }}>
-            Monthly Cycles Performance
+            Billing Cycles Performance
           </h2>
           <div className="table-wrapper">
             <table className="custom-table">
               <thead>
                 <tr>
-                  <th>Month</th>
+                  <th>Billing Cycle</th>
                   <th>Amount</th>
                   <th>Limit Status</th>
                 </tr>
               </thead>
               <tbody>
-                {historyData.map((item) => (
-                  <tr key={item.monthKey}>
-                    <td style={{ fontWeight: 600 }}>{item.fullLabel}</td>
-                    <td>
-                      {currency}
-                      {formatIndianNumber(item.totalSpent)}
-                    </td>
-                    <td>
-                      {item.isOverLimit ? (
-                        <span className="badge badge-rose" style={{ fontSize: '0.72rem' }}>
-                          <AlertTriangle size={11} /> Over by {currency}
-                          {formatIndianNumber(item.totalSpent - personalLimit)}
-                        </span>
-                      ) : (
-                        <span className="badge badge-sage" style={{ fontSize: '0.72rem' }}>
-                          <CheckCircle2 size={11} /> {item.percentOfLimit}% Used
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {tableRows.map((item) => {
+                  const isSelected = selectedCycle?.cycleKey === item.cycleKey;
+                  return (
+                    <tr
+                      key={item.cycleKey || item.monthKey}
+                      onClick={() => handleToggleCycleSelection(item)}
+                      style={{
+                        cursor: 'pointer',
+                        backgroundColor: isSelected ? 'var(--sage-50)' : undefined,
+                      }}
+                      title="Click to filter category distribution by this cycle"
+                    >
+                      <td style={{ fontWeight: 600 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          <span>{item.fullLabel}</span>
+                          {item.isCurrentCycle && (
+                            <span className="badge badge-sage" style={{ fontSize: '0.65rem', padding: '0.1rem 0.45rem' }}>
+                              Current
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        {currency}
+                        {formatIndianNumber(item.totalSpent)}
+                      </td>
+                      <td>
+                        {item.isOverLimit ? (
+                          <span className="badge badge-rose" style={{ fontSize: '0.72rem' }}>
+                            <AlertTriangle size={11} /> Over by {currency}
+                            {formatIndianNumber(item.totalSpent - personalLimit)}
+                          </span>
+                        ) : (
+                          <span className="badge badge-sage" style={{ fontSize: '0.72rem' }}>
+                            <CheckCircle2 size={11} /> {item.percentOfLimit}% Used
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -422,12 +471,40 @@ export default function HistoryPage() {
 
         {/* Category Breakdown */}
         <div className="card" style={{ padding: '1.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.5rem',
+              flexWrap: 'wrap',
+              marginBottom: '1rem',
+            }}
+          >
             <h2 style={{ fontSize: '1.15rem', fontWeight: 700 }}>Category Distribution</h2>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>All recorded expenses</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                {selectedCycle ? selectedCycle.fullLabel : `Last ${cyclesCount} billing cycles`}
+              </span>
+              {selectedCycle && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoading(true);
+                    setSelectedCycle(null);
+                  }}
+                  className="btn btn-secondary btn-sm"
+                  style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem' }}
+                >
+                  All {cyclesCount} Cycles
+                </button>
+              )}
+            </div>
           </div>
 
-          {categories.length === 0 ? (
+          {loading ? (
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Loading cycle breakdown...</p>
+          ) : categories.length === 0 ? (
             <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No expense records available.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>

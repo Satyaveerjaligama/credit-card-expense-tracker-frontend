@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import Transaction from '@/lib/server/models/Transaction';
 import { authenticateRequest, handleApiError } from '@/lib/server/auth';
+import { getRecentBillingCycles } from '@/lib/server/billingCycle';
 
 export async function GET(request) {
   try {
@@ -9,10 +10,32 @@ export async function GET(request) {
 
     const { searchParams } = new URL(request.url);
     const month = searchParams.get('month');
+    const monthsParam = searchParams.get('months');
+    const startDateParam = searchParams.get('startDate');
+    const endDateParam = searchParams.get('endDate');
 
     const match = { user: user._id };
-    if (month && month.trim()) {
+    let periodLabel = 'All Time';
+
+    if (startDateParam && endDateParam) {
+      const start = new Date(startDateParam);
+      const end = new Date(endDateParam);
+      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+        match.date = { $gte: start, $lte: end };
+        periodLabel = 'Selected Cycle';
+      }
+    } else if (monthsParam) {
+      const cyclesCount = Math.min(24, Math.max(1, parseInt(monthsParam, 10) || 6));
+      const billingCycleDay = Math.min(28, Math.max(1, parseInt(user.billingCycleDay, 10) || 1));
+      const cycles = getRecentBillingCycles(billingCycleDay, cyclesCount);
+      match.date = {
+        $gte: cycles[0].cycleStart,
+        $lte: cycles[cycles.length - 1].cycleEnd,
+      };
+      periodLabel = `Last ${cyclesCount} Cycles`;
+    } else if (month && month.trim()) {
       match.billingMonth = month.trim();
+      periodLabel = month.trim();
     }
 
     const categoryStats = await Transaction.aggregate([
@@ -39,9 +62,9 @@ export async function GET(request) {
     return NextResponse.json({
       success: true,
       data: {
-        totalSpending,
+        totalSpending: Math.round(totalSpending * 100) / 100,
         categories,
-        month: month || 'All Time',
+        month: periodLabel,
         currencySymbol: user.currencySymbol,
       },
     });

@@ -39,6 +39,7 @@ export function formatUserResponse(user, includeCreatedAt = false) {
     billingCycleDay: user.billingCycleDay,
     currency: user.currency,
     currencySymbol: user.currencySymbol,
+    theme: user.theme === 'light' ? 'light' : 'dark',
     hasSyncToken: Boolean(user.syncTokenLast4),
     syncTokenLast4: user.syncTokenLast4 || null,
     hasAppsScriptUrl: Boolean(user.appsScriptUrlEncrypted),

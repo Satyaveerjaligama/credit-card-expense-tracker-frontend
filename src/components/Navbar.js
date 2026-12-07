@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   CreditCard,
   LayoutDashboard,
@@ -13,10 +14,13 @@ import {
   LogOut,
   Menu,
   X,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
+  const { theme, toggleTheme, savingTheme } = useTheme();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -159,6 +163,33 @@ export default function Navbar() {
                   gap: '0.65rem',
                 }}
               >
+                {/* Theme Switch Button (Persisted to DB) */}
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  disabled={savingTheme}
+                  id="btn-theme-toggle"
+                  aria-label={theme === 'dark' ? 'Current mode: Dark. Switch to light mode' : 'Current mode: Light. Switch to dark mode'}
+                  title={theme === 'dark' ? 'Current: Dark Mode (click for Light)' : 'Current: Light Mode (click for Dark)'}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    padding: '0.45rem 0.8rem',
+                    borderRadius: 'var(--radius-full)',
+                    border: '1px solid var(--border-light)',
+                    backgroundColor: '#FFFFFF',
+                    color: 'var(--text-muted)',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    cursor: savingTheme ? 'wait' : 'pointer',
+                    transition: 'all var(--transition-fast)',
+                  }}
+                >
+                  {theme === 'dark' ? <Moon size={14} strokeWidth={2.2} /> : <Sun size={14} strokeWidth={2.2} />}
+                  <span>{theme === 'dark' ? 'Dark' : 'Light'}</span>
+                </button>
+
                 {/* Account Section with User Name */}
                 <Link
                   href="/account"
@@ -362,8 +393,32 @@ export default function Navbar() {
             })}
           </div>
 
-          {/* Logout in Mobile */}
-          <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.75rem', marginTop: '0.35rem' }}>
+          {/* Theme & Logout in Mobile */}
+          <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.75rem', marginTop: '0.35rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <button
+              type="button"
+              id="btn-mobile-theme-toggle"
+              disabled={savingTheme}
+              onClick={toggleTheme}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem',
+                padding: '0.7rem 1rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-light)',
+                backgroundColor: 'var(--bg-card)',
+                color: 'var(--text-main)',
+                fontSize: '0.9rem',
+                fontWeight: 600,
+                cursor: savingTheme ? 'wait' : 'pointer',
+              }}
+            >
+              {theme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
+              <span>{theme === 'dark' ? 'Theme: Dark' : 'Theme: Light'}</span>
+            </button>
             <button
               onClick={() => {
                 setMobileMenuOpen(false);

@@ -82,6 +82,12 @@ export const api = {
       body: JSON.stringify(profileData),
     }),
 
+  updateTheme: (theme) =>
+    request('/auth/theme', {
+      method: 'PUT',
+      body: JSON.stringify({ theme }),
+    }),
+
   generateSyncToken: () =>
     request('/auth/sync-token', {
       method: 'POST',
@@ -156,6 +162,16 @@ export const api = {
   // Analytics
   getMonthlyHistory: (months = 6) => request(`/analytics/monthly-history?months=${months}`),
 
-  getCategoryBreakdown: (month = '') =>
-    request(`/analytics/categories${month ? `?month=${month}` : ''}`),
+  getCategoryBreakdown: (params = {}) => {
+    if (typeof params === 'string') {
+      return request(`/analytics/categories${params ? `?month=${encodeURIComponent(params)}` : ''}`);
+    }
+    const query = new URLSearchParams();
+    if (params.months) query.append('months', params.months);
+    if (params.startDate) query.append('startDate', params.startDate);
+    if (params.endDate) query.append('endDate', params.endDate);
+    if (params.month) query.append('month', params.month);
+    const qs = query.toString();
+    return request(`/analytics/categories${qs ? `?${qs}` : ''}`);
+  },
 };

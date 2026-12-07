@@ -113,6 +113,33 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const updateThemePreference = async (nextTheme) => {
+    const prevTheme = user?.theme === 'light' ? 'light' : 'dark';
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, theme: nextTheme };
+      localStorage.setItem('cc_user', JSON.stringify(updated));
+      return updated;
+    });
+
+    try {
+      const res = await api.updateTheme(nextTheme);
+      if (res.success && res.user) {
+        setUser(res.user);
+        localStorage.setItem('cc_user', JSON.stringify(res.user));
+      }
+      return res;
+    } catch (err) {
+      setUser((prev) => {
+        if (!prev) return prev;
+        const reverted = { ...prev, theme: prevTheme };
+        localStorage.setItem('cc_user', JSON.stringify(reverted));
+        return reverted;
+      });
+      throw err;
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -123,6 +150,7 @@ export function AuthProvider({ children }) {
         register,
         logout,
         refreshUser,
+        updateThemePreference,
         isAuthenticated: !!token,
       }}
     >

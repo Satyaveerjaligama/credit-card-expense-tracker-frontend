@@ -65,6 +65,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '₹',
     },
+    theme: {
+      type: String,
+      enum: ['light', 'dark'],
+      default: 'dark',
+    },
     syncTokenHash: {
       type: String,
       default: null,
@@ -120,6 +125,10 @@ userSchema.methods.setCardLast4 = function (last4) {
     this.cardLast4Encrypted = encrypt(cleanLast4);
   }
 };
+
+if (mongoose.models.User && !mongoose.models.User.schema.path('theme')) {
+  delete mongoose.models.User;
+}
 
 const User = mongoose.models.User || mongoose.model('User', userSchema);
 export default User;
