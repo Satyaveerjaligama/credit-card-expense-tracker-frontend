@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { connectDB } from './db';
 import User from './models/User';
+import { decrypt } from './security';
 
 function getJwtSecret() {
   const secret = process.env.JWT_SECRET;
@@ -40,6 +41,9 @@ export function formatUserResponse(user, includeCreatedAt = false) {
     currencySymbol: user.currencySymbol,
     hasSyncToken: Boolean(user.syncTokenLast4),
     syncTokenLast4: user.syncTokenLast4 || null,
+    hasAppsScriptUrl: Boolean(user.appsScriptUrlEncrypted),
+    appsScriptUrl: user.appsScriptUrlEncrypted ? decrypt(user.appsScriptUrlEncrypted) : '',
+    canTriggerEmailSync: Boolean(user.syncTokenEncrypted && user.appsScriptUrlEncrypted),
   };
 
   if (includeCreatedAt) {
@@ -98,7 +102,9 @@ export async function authenticateRequest(request) {
   try {
     await connectDB();
     const decoded = jwt.verify(token, getJwtSecret());
-    const user = await User.findById(decoded.id).select('-password');
+    const user = await User.findById(decoded.id).select(
+      '-password +syncTokenEncrypted +appsScriptUrlEncrypted'
+    );
 
     if (!user) {
       return {

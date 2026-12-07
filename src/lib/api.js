@@ -87,6 +87,12 @@ export const api = {
       method: 'POST',
     }),
 
+  saveAppsScriptUrl: (appsScriptUrl) =>
+    request('/auth/sync-token', {
+      method: 'PUT',
+      body: JSON.stringify({ appsScriptUrl }),
+    }),
+
   revokeSyncToken: () =>
     request('/auth/sync-token', {
       method: 'DELETE',
@@ -140,6 +146,11 @@ export const api = {
     request('/transactions/bulk-import', {
       method: 'POST',
       body: JSON.stringify({ items }),
+    }),
+
+  triggerEmailSync: () =>
+    request('/transactions/trigger-email-sync', {
+      method: 'POST',
     }),
 
   // Analytics

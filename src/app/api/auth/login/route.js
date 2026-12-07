@@ -37,7 +37,9 @@ export async function POST(request) {
 
     await connectDB();
 
-    const user = await User.findOne({ email: normalizedEmail }).select('+password');
+    const user = await User.findOne({ email: normalizedEmail }).select(
+      '+password +syncTokenEncrypted +appsScriptUrlEncrypted'
+    );
     if (!user) {
       return NextResponse.json(
         { success: false, message: 'Invalid email or password credentials.' },

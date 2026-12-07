@@ -70,9 +70,19 @@ const userSchema = new mongoose.Schema(
       default: null,
       select: false,
     },
+    syncTokenEncrypted: {
+      type: String,
+      default: null,
+      select: false,
+    },
     syncTokenLast4: {
       type: String,
       default: null,
+    },
+    appsScriptUrlEncrypted: {
+      type: String,
+      default: null,
+      select: false,
     },
   },
   {

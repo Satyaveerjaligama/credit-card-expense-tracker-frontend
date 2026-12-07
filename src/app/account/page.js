@@ -47,7 +47,12 @@ export default function AccountPage() {
   const [generatedSyncToken, setGeneratedSyncToken] = useState('');
   const [syncTokenLoading, setSyncTokenLoading] = useState(false);
   const [syncTokenError, setSyncTokenError] = useState('');
+  const [syncTokenSuccess, setSyncTokenSuccess] = useState('');
+  const [appsScriptUrlInput, setAppsScriptUrlInput] = useState(null);
+  const [appsScriptSaving, setAppsScriptSaving] = useState(false);
   const [copiedField, setCopiedField] = useState('');
+
+  const appsScriptUrlValue = appsScriptUrlInput ?? user?.appsScriptUrl ?? '';
 
   const webhookUrl =
     typeof window !== 'undefined'
@@ -68,9 +73,11 @@ export default function AccountPage() {
     try {
       setSyncTokenLoading(true);
       setSyncTokenError('');
+      setSyncTokenSuccess('');
       const res = await api.generateSyncToken();
       if (res.success) {
         setGeneratedSyncToken(res.syncToken);
+        setSyncTokenSuccess('New sync token generated. Copy it into Apps Script Properties.');
         await refreshUser();
       }
     } catch (err) {
@@ -80,13 +87,34 @@ export default function AccountPage() {
     }
   };
 
+  const handleSaveAppsScriptUrl = async (e) => {
+    e.preventDefault();
+    try {
+      setAppsScriptSaving(true);
+      setSyncTokenError('');
+      setSyncTokenSuccess('');
+      const res = await api.saveAppsScriptUrl(appsScriptUrlValue.trim());
+      if (res.success) {
+        setAppsScriptUrlInput(appsScriptUrlValue.trim());
+        setSyncTokenSuccess(res.message);
+        await refreshUser();
+      }
+    } catch (err) {
+      setSyncTokenError(err.message || 'Failed to save Apps Script Web App URL');
+    } finally {
+      setAppsScriptSaving(false);
+    }
+  };
+
   const handleRevokeSyncToken = async () => {
     try {
       setSyncTokenLoading(true);
       setSyncTokenError('');
+      setSyncTokenSuccess('');
       const res = await api.revokeSyncToken();
       if (res.success) {
         setGeneratedSyncToken('');
+        setSyncTokenSuccess('Sync token revoked.');
         await refreshUser();
       }
     } catch (err) {
@@ -318,6 +346,26 @@ export default function AccountPage() {
               Use this webhook endpoint and secret token in your Google Apps Script to automatically sync bank alert emails without exposing your login password.
             </p>
 
+            {syncTokenSuccess && (
+              <div
+                style={{
+                  padding: '0.6rem 0.85rem',
+                  backgroundColor: 'var(--bg-card)',
+                  color: 'var(--sage-700)',
+                  border: '1px solid var(--sage-300)',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '0.8rem',
+                  marginBottom: '0.85rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                }}
+              >
+                <CheckCircle2 size={15} />
+                <span>{syncTokenSuccess}</span>
+              </div>
+            )}
+
             {syncTokenError && (
               <div
                 style={{
@@ -331,6 +379,22 @@ export default function AccountPage() {
                 }}
               >
                 {syncTokenError}
+              </div>
+            )}
+
+            {user?.hasSyncToken && !user?.canTriggerEmailSync && user?.hasAppsScriptUrl && (
+              <div
+                style={{
+                  padding: '0.6rem 0.85rem',
+                  backgroundColor: 'var(--amber-50)',
+                  color: 'var(--amber-600)',
+                  border: '1px solid var(--amber-200)',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '0.78rem',
+                  marginBottom: '0.85rem',
+                }}
+              >
+                Click <strong>Rotate Sync Token</strong> once and update your Apps Script property to enable one-click UI syncing from the Dashboard.
               </div>
             )}
 
@@ -392,7 +456,7 @@ export default function AccountPage() {
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
               <button
                 type="button"
                 id="btn-generate-sync-token"
@@ -422,6 +486,43 @@ export default function AccountPage() {
                 </button>
               )}
             </div>
+
+            <form
+              onSubmit={handleSaveAppsScriptUrl}
+              style={{
+                borderTop: '1px solid var(--sage-200)',
+                paddingTop: '0.9rem',
+              }}
+            >
+              <div className="form-group" style={{ marginBottom: '0.5rem' }}>
+                <label className="form-label" htmlFor="apps-script-url-input" style={{ fontSize: '0.75rem' }}>
+                  Apps Script Web App URL (Optional — for Dashboard &ldquo;Sync Emails&rdquo; button)
+                </label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <input
+                    type="url"
+                    id="apps-script-url-input"
+                    value={appsScriptUrlValue}
+                    onChange={(e) => setAppsScriptUrlInput(e.target.value)}
+                    placeholder="https://script.google.com/macros/s/.../exec"
+                    className="form-input"
+                    style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: 'var(--bg-card)' }}
+                  />
+                  <button
+                    type="submit"
+                    id="btn-save-apps-script-url"
+                    disabled={appsScriptSaving}
+                    className="btn btn-secondary btn-sm"
+                    style={{ flexShrink: 0 }}
+                  >
+                    {appsScriptSaving ? 'Saving...' : 'Save URL'}
+                  </button>
+                </div>
+              </div>
+              <p style={{ fontSize: '0.73rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                In Google Apps Script: <strong>Deploy → New deployment → Web app</strong> → Execute as <strong>Me</strong>, Who has access <strong>Anyone</strong>.
+              </p>
+            </form>
           </div>
 
           {/* Production Security Card */}

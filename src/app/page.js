@@ -39,6 +39,8 @@ import {
   MoreHorizontal,
   Eye,
   EyeOff,
+  CheckCircle2,
+  X,
 } from 'lucide-react';
 
 const CATEGORY_ICONS = {
@@ -77,6 +79,8 @@ export default function DashboardPage() {
   const [bannerAlert, setBannerAlert] = useState(null);
   const [transactionToDelete, setTransactionToDelete] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [emailSyncing, setEmailSyncing] = useState(false);
+  const [emailSyncNotice, setEmailSyncNotice] = useState(null);
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -136,6 +140,34 @@ export default function DashboardPage() {
 
   const handleTransactionUpdated = () => {
     fetchDashboardData();
+  };
+
+  const handleSyncEmailsNow = async () => {
+    try {
+      setEmailSyncing(true);
+      setEmailSyncNotice(null);
+      const res = await api.triggerEmailSync();
+      if (res.success) {
+        await fetchDashboardData();
+        setEmailSyncNotice({
+          type: 'success',
+          message: res.message,
+        });
+        if (res.warningAlert) {
+          setBannerAlert(res.warningAlert);
+        }
+      }
+    } catch (err) {
+      setEmailSyncNotice({
+        type: 'error',
+        message: err.message || 'Failed to sync emails.',
+        needsSetup:
+          err?.data?.code === 'SYNC_TOKEN_MISSING' ||
+          err?.data?.code === 'APPS_SCRIPT_URL_MISSING',
+      });
+    } finally {
+      setEmailSyncing(false);
+    }
   };
 
   if (authLoading) {
@@ -213,6 +245,18 @@ export default function DashboardPage() {
           </button>
 
           <button
+            onClick={handleSyncEmailsNow}
+            disabled={emailSyncing}
+            id="btn-sync-emails-now"
+            className="btn btn-secondary btn-sm"
+            style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+            title="Sync unsynced card alert emails from Gmail for the current billing cycle"
+          >
+            <Mail size={15} color="var(--sage-600)" className={emailSyncing ? 'pulse-warning' : ''} />
+            <span>{emailSyncing ? 'Syncing...' : 'Sync Emails'}</span>
+          </button>
+
+          <button
             onClick={() => setIsAddModalOpen(true)}
             id="btn-add-expense-primary"
             className="btn btn-primary"
@@ -233,6 +277,56 @@ export default function DashboardPage() {
           </button>
         </div>
       </div>
+
+      {/* Email Sync Feedback Banner */}
+      {emailSyncNotice && (
+        <div
+          id="email-sync-notice"
+          style={{
+            marginBottom: '1.25rem',
+            padding: '0.85rem 1.15rem',
+            borderRadius: 'var(--radius-sm)',
+            backgroundColor: emailSyncNotice.type === 'error' ? 'var(--rose-50)' : 'var(--sage-50)',
+            border: `1px solid ${emailSyncNotice.type === 'error' ? 'var(--rose-200)' : 'var(--sage-200)'}`,
+            color: emailSyncNotice.type === 'error' ? 'var(--rose-600)' : 'var(--sage-700)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            fontSize: '0.85rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {emailSyncNotice.type === 'error' ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
+            <span>{emailSyncNotice.message}</span>
+            {emailSyncNotice.needsSetup && (
+              <NextLink
+                href="/account"
+                prefetch={false}
+                style={{ fontWeight: 700, color: 'var(--rose-700)', textDecoration: 'underline' }}
+              >
+                Configure in Account Settings →
+              </NextLink>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setEmailSyncNotice(null)}
+            aria-label="Dismiss email sync notice"
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'inherit',
+              cursor: 'pointer',
+              padding: '0.2rem',
+              display: 'flex',
+              alignItems: 'center',
+            }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
 
       {/* Critical Budget Warning Alert Banner */}
       {showWarningBanner && (

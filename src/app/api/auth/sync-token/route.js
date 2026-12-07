@@ -1,7 +1,26 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import User from '@/lib/server/models/User';
-import { authenticateRequest, hashSyncToken, handleApiError } from '@/lib/server/auth';
+import {
+  authenticateRequest,
+  hashSyncToken,
+  parseJsonBody,
+  handleApiError,
+} from '@/lib/server/auth';
+import { encrypt } from '@/lib/server/security';
+
+function isValidAppsScriptUrl(value) {
+  try {
+    const parsed = new URL(value);
+    return (
+      parsed.protocol === 'https:' &&
+      parsed.hostname === 'script.google.com' &&
+      parsed.pathname.startsWith('/macros/s/')
+    );
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Generate or rotate a per-user sync token for automated email/webhook syncing.
@@ -13,10 +32,12 @@ export async function POST(request) {
 
     const rawToken = `sws_${crypto.randomBytes(24).toString('hex')}`;
     const tokenHash = hashSyncToken(rawToken);
+    const tokenEncrypted = encrypt(rawToken);
     const tokenLast4 = rawToken.slice(-4);
 
     await User.findByIdAndUpdate(authUser._id, {
       syncTokenHash: tokenHash,
+      syncTokenEncrypted: tokenEncrypted,
       syncTokenLast4: tokenLast4,
     });
 
@@ -25,6 +46,51 @@ export async function POST(request) {
       message: 'Sync token generated. Copy it now—it will not be shown again.',
       syncToken: rawToken,
       syncTokenLast4: tokenLast4,
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/**
+ * Save or clear the user's Google Apps Script Web App URL for on-demand UI syncing.
+ */
+export async function PUT(request) {
+  try {
+    const { user: authUser, errorResponse } = await authenticateRequest(request);
+    if (errorResponse) return errorResponse;
+
+    const body = await parseJsonBody(request);
+    if (!body) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid JSON request body' },
+        { status: 400 }
+      );
+    }
+
+    const rawUrl = typeof body.appsScriptUrl === 'string' ? body.appsScriptUrl.trim() : '';
+
+    if (rawUrl && !isValidAppsScriptUrl(rawUrl)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            'Please provide a valid Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec).',
+        },
+        { status: 400 }
+      );
+    }
+
+    await User.findByIdAndUpdate(authUser._id, {
+      appsScriptUrlEncrypted: rawUrl ? encrypt(rawUrl) : null,
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: rawUrl
+        ? 'Apps Script Web App URL saved successfully.'
+        : 'Apps Script Web App URL cleared.',
+      hasAppsScriptUrl: Boolean(rawUrl),
     });
   } catch (error) {
     return handleApiError(error);
@@ -41,6 +107,7 @@ export async function DELETE(request) {
 
     await User.findByIdAndUpdate(authUser._id, {
       syncTokenHash: null,
+      syncTokenEncrypted: null,
       syncTokenLast4: null,
     });
 
