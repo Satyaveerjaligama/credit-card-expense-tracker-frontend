@@ -153,9 +153,6 @@ export default function DashboardPage() {
           type: 'success',
           message: res.message,
         });
-        if (res.warningAlert) {
-          setBannerAlert(res.warningAlert);
-        }
       }
     } catch (err) {
       setEmailSyncNotice({

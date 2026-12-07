@@ -112,16 +112,6 @@ export async function POST(request) {
 
     const syncedCount = result.syncedCount || 0;
     const summary = result.cycleSummary || null;
-    let warningAlert = null;
-
-    if (syncedCount > 0 && summary?.isThresholdExceeded) {
-      warningAlert = {
-        type: summary.isLimitExceeded ? 'EXCEEDED' : 'WARNING',
-        message: summary.isLimitExceeded
-          ? `🚨 Warning: You have exceeded your personal limit of ${summary.currencySymbol}${Number(summary.personalLimit).toLocaleString()}! Current spent: ${summary.currencySymbol}${Number(summary.totalSpent).toLocaleString()}`
-          : `⚠️ Attention: You have reached ${summary.personalPercent}% of your personal limit. Remaining budget: ${summary.currencySymbol}${Number(summary.remainingPersonal).toLocaleString()}`,
-      };
-    }
 
     return NextResponse.json({
       success: true,
@@ -133,7 +123,6 @@ export async function POST(request) {
       skippedCount: result.skippedCount || 0,
       ignoredCount: result.ignoredCount || 0,
       cycleSummary: summary,
-      warningAlert,
     });
   } catch (error) {
     if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
