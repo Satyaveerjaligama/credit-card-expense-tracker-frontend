@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { connectDB } from './db';
 import User from './models/User';
@@ -37,6 +38,8 @@ export function formatUserResponse(user, includeCreatedAt = false) {
     billingCycleDay: user.billingCycleDay,
     currency: user.currency,
     currencySymbol: user.currencySymbol,
+    hasSyncToken: Boolean(user.syncTokenLast4),
+    syncTokenLast4: user.syncTokenLast4 || null,
   };
 
   if (includeCreatedAt) {
@@ -113,6 +116,51 @@ export async function authenticateRequest(request) {
         { success: false, message: 'Invalid or expired session. Please log in again.' },
         { status: 401 }
       ),
+    };
+  }
+}
+
+/**
+ * Hash a raw sync token using SHA-256 for safe storage & O(1) lookup.
+ */
+export function hashSyncToken(rawToken) {
+  return crypto.createHash('sha256').update(String(rawToken)).digest('hex');
+}
+
+/**
+ * Authenticate an automated webhook request via `x-sync-token` header.
+ * Returns `{ user }` on success or `{ errorResponse }` on 401 failure.
+ */
+export async function authenticateSyncToken(request) {
+  const token = request.headers.get('x-sync-token')?.trim();
+
+  if (!token) {
+    return {
+      errorResponse: NextResponse.json(
+        { success: false, message: 'Missing x-sync-token header.' },
+        { status: 401 }
+      ),
+    };
+  }
+
+  try {
+    await connectDB();
+    const tokenHash = hashSyncToken(token);
+    const user = await User.findOne({ syncTokenHash: tokenHash }).select('-password');
+
+    if (!user) {
+      return {
+        errorResponse: NextResponse.json(
+          { success: false, message: 'Invalid sync token.' },
+          { status: 401 }
+        ),
+      };
+    }
+
+    return { user };
+  } catch (error) {
+    return {
+      errorResponse: handleApiError(error),
     };
   }
 }

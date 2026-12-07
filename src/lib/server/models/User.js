@@ -65,6 +65,15 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '₹',
     },
+    syncTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    syncTokenLast4: {
+      type: String,
+      default: null,
+    },
   },
   {
     timestamps: true,

@@ -82,6 +82,16 @@ export const api = {
       body: JSON.stringify(profileData),
     }),
 
+  generateSyncToken: () =>
+    request('/auth/sync-token', {
+      method: 'POST',
+    }),
+
+  revokeSyncToken: () =>
+    request('/auth/sync-token', {
+      method: 'DELETE',
+    }),
+
   // Limits
   getLimitsOverview: () => request('/limits/overview'),
 

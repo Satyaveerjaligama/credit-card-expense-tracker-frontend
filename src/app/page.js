@@ -17,6 +17,7 @@ import {
   AlertCircle,
   Plus,
   MessageSquare,
+  Mail,
   HelpCircle,
   Search,
   Filter,
@@ -695,6 +696,10 @@ export default function DashboardPage() {
                         {txn.source === 'sms_sync' ? (
                           <span className="badge badge-amber" style={{ fontSize: '0.7rem' }}>
                             <MessageSquare size={10} /> Bank SMS
+                          </span>
+                        ) : txn.source === 'email_sync' ? (
+                          <span className="badge badge-slate" style={{ fontSize: '0.7rem' }}>
+                            <Mail size={10} /> Email Sync
                           </span>
                         ) : (
                           <span className="badge badge-sage" style={{ fontSize: '0.7rem' }}>

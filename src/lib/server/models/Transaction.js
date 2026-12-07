@@ -54,8 +54,11 @@ const transactionSchema = new mongoose.Schema(
     },
     source: {
       type: String,
-      enum: ['manual', 'sms_sync', 'statement_import'],
+      enum: ['manual', 'sms_sync', 'statement_import', 'email_sync'],
       default: 'manual',
+    },
+    externalId: {
+      type: String,
     },
     billingMonth: {
       type: String,
@@ -93,6 +96,10 @@ transactionSchema.methods.setNotes = function (plainNotes) {
 
 transactionSchema.index({ user: 1, date: -1 });
 transactionSchema.index({ user: 1, billingMonth: 1 });
+transactionSchema.index(
+  { user: 1, externalId: 1 },
+  { unique: true, partialFilterExpression: { externalId: { $type: 'string' } } }
+);
 
 const Transaction = mongoose.models.Transaction || mongoose.model('Transaction', transactionSchema);
 export default Transaction;

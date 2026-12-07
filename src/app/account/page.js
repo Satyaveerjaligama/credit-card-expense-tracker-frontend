@@ -16,6 +16,10 @@ import {
   FileCheck,
   Eye,
   EyeOff,
+  Copy,
+  RefreshCw,
+  Webhook,
+  Check,
 } from 'lucide-react';
 
 export default function AccountPage() {
@@ -38,6 +42,59 @@ export default function AccountPage() {
   const [pwLoading, setPwLoading] = useState(false);
   const [pwSuccess, setPwSuccess] = useState('');
   const [pwError, setPwError] = useState('');
+
+  // Email Webhook Sync Token State
+  const [generatedSyncToken, setGeneratedSyncToken] = useState('');
+  const [syncTokenLoading, setSyncTokenLoading] = useState(false);
+  const [syncTokenError, setSyncTokenError] = useState('');
+  const [copiedField, setCopiedField] = useState('');
+
+  const webhookUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || '/swipesense'}/api/transactions/email-webhook`
+      : `${process.env.NEXT_PUBLIC_BASE_PATH || '/swipesense'}/api/transactions/email-webhook`;
+
+  const handleCopyValue = async (value, fieldKey) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(fieldKey);
+      setTimeout(() => setCopiedField(''), 2000);
+    } catch {
+      setSyncTokenError('Unable to copy automatically. Please select and copy manually.');
+    }
+  };
+
+  const handleGenerateSyncToken = async () => {
+    try {
+      setSyncTokenLoading(true);
+      setSyncTokenError('');
+      const res = await api.generateSyncToken();
+      if (res.success) {
+        setGeneratedSyncToken(res.syncToken);
+        await refreshUser();
+      }
+    } catch (err) {
+      setSyncTokenError(err.message || 'Failed to generate sync token');
+    } finally {
+      setSyncTokenLoading(false);
+    }
+  };
+
+  const handleRevokeSyncToken = async () => {
+    try {
+      setSyncTokenLoading(true);
+      setSyncTokenError('');
+      const res = await api.revokeSyncToken();
+      if (res.success) {
+        setGeneratedSyncToken('');
+        await refreshUser();
+      }
+    } catch (err) {
+      setSyncTokenError(err.message || 'Failed to revoke sync token');
+    } finally {
+      setSyncTokenLoading(false);
+    }
+  };
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
@@ -239,6 +296,132 @@ export default function AccountPage() {
                 </button>
               </div>
             </form>
+          </div>
+
+          {/* Gmail Apps Script Email Sync Token Card */}
+          <div className="card" style={{ padding: '1.5rem', backgroundColor: 'var(--sage-50)', borderColor: 'var(--sage-200)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Webhook size={18} color="var(--sage-700)" />
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  Email Sync Webhook (Apps Script)
+                </h3>
+              </div>
+              {user?.hasSyncToken ? (
+                <span className="badge badge-sage">Active (••{user.syncTokenLast4})</span>
+              ) : (
+                <span className="badge badge-slate">Not Configured</span>
+              )}
+            </div>
+
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1rem', lineHeight: 1.5 }}>
+              Use this webhook endpoint and secret token in your Google Apps Script to automatically sync bank alert emails without exposing your login password.
+            </p>
+
+            {syncTokenError && (
+              <div
+                style={{
+                  padding: '0.6rem 0.85rem',
+                  backgroundColor: 'var(--rose-50)',
+                  color: 'var(--rose-600)',
+                  border: '1px solid var(--rose-200)',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '0.8rem',
+                  marginBottom: '0.85rem',
+                }}
+              >
+                {syncTokenError}
+              </div>
+            )}
+
+            <div className="form-group" style={{ marginBottom: '0.85rem' }}>
+              <label className="form-label" style={{ fontSize: '0.75rem' }}>
+                Webhook Endpoint URL
+              </label>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <input
+                  type="text"
+                  readOnly
+                  value={webhookUrl}
+                  className="form-input"
+                  style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: 'var(--bg-card)' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => handleCopyValue(webhookUrl, 'url')}
+                  className="btn btn-secondary btn-sm"
+                  style={{ flexShrink: 0 }}
+                >
+                  {copiedField === 'url' ? <Check size={14} /> : <Copy size={14} />}
+                  <span>{copiedField === 'url' ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+            </div>
+
+            {generatedSyncToken && (
+              <div
+                style={{
+                  padding: '0.85rem',
+                  backgroundColor: 'var(--bg-card)',
+                  border: '1px solid var(--sage-300)',
+                  borderRadius: 'var(--radius-sm)',
+                  marginBottom: '0.85rem',
+                }}
+              >
+                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--sage-700)', marginBottom: '0.4rem' }}>
+                  Copy your new x-sync-token now (shown only once):
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <input
+                    type="text"
+                    readOnly
+                    value={generatedSyncToken}
+                    className="form-input"
+                    style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleCopyValue(generatedSyncToken, 'token')}
+                    className="btn btn-primary btn-sm"
+                    style={{ flexShrink: 0 }}
+                  >
+                    {copiedField === 'token' ? <Check size={14} /> : <Copy size={14} />}
+                    <span>{copiedField === 'token' ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                id="btn-generate-sync-token"
+                disabled={syncTokenLoading}
+                onClick={handleGenerateSyncToken}
+                className="btn btn-primary btn-sm"
+              >
+                <RefreshCw size={14} />
+                <span>
+                  {syncTokenLoading
+                    ? 'Generating...'
+                    : user?.hasSyncToken
+                    ? 'Rotate Sync Token'
+                    : 'Generate Sync Token'}
+                </span>
+              </button>
+
+              {user?.hasSyncToken && (
+                <button
+                  type="button"
+                  id="btn-revoke-sync-token"
+                  disabled={syncTokenLoading}
+                  onClick={handleRevokeSyncToken}
+                  className="btn btn-danger btn-sm"
+                >
+                  Revoke Token
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Production Security Card */}
