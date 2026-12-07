@@ -42,11 +42,11 @@ export default function Navbar() {
         position: 'sticky',
         top: 0,
         zIndex: 50,
-        backgroundColor: 'rgba(255, 255, 255, 0.88)',
+        backgroundColor: 'var(--bg-header)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
         borderBottom: '1px solid var(--border-light)',
-        boxShadow: '0 1px 3px rgba(32, 45, 38, 0.03), 0 4px 12px -2px rgba(32, 45, 38, 0.02)',
+        boxShadow: 'var(--shadow-header)',
         transition: 'all var(--transition-fast)',
       }}
     >
@@ -77,12 +77,12 @@ export default function Navbar() {
               width: '36px',
               height: '36px',
               borderRadius: '10px',
-              background: 'linear-gradient(135deg, var(--sage-500) 0%, var(--sage-700) 100%)',
+              background: 'var(--brand-mark-bg)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(66, 112, 84, 0.25)',
+              boxShadow: 'var(--brand-mark-shadow)',
               flexShrink: 0,
             }}
           >
@@ -107,7 +107,7 @@ export default function Navbar() {
             style={{
               alignItems: 'center',
               gap: '0.3rem',
-              backgroundColor: 'var(--sage-50)',
+              backgroundColor: 'var(--bg-nav-track)',
               padding: '0.28rem 0.35rem',
               borderRadius: 'var(--radius-full)',
               border: '1px solid var(--border-light)',
@@ -135,10 +135,10 @@ export default function Navbar() {
                     fontSize: '0.85rem',
                     fontWeight: isActive ? 600 : 500,
                     textDecoration: 'none',
-                    color: isActive ? 'var(--sage-700)' : 'var(--text-muted)',
-                    backgroundColor: isActive ? '#FFFFFF' : 'transparent',
-                    boxShadow: isActive ? '0 1px 4px rgba(32, 45, 38, 0.08)' : 'none',
-                    border: isActive ? '1px solid var(--sage-200)' : '1px solid transparent',
+                    color: isActive ? 'var(--text-main)' : 'var(--text-muted)',
+                    backgroundColor: isActive ? 'var(--bg-nav-active)' : 'transparent',
+                    boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
+                    border: isActive ? '1px solid var(--border-medium)' : '1px solid transparent',
                     transition: 'all var(--transition-fast)',
                   }}
                   className={`nav-pill ${isActive ? 'nav-pill-active' : ''}`}
@@ -169,6 +169,7 @@ export default function Navbar() {
                   onClick={toggleTheme}
                   disabled={savingTheme}
                   id="btn-theme-toggle"
+                  className="theme-toggle-btn"
                   aria-label={theme === 'dark' ? 'Current mode: Dark. Switch to light mode' : 'Current mode: Light. Switch to dark mode'}
                   title={theme === 'dark' ? 'Current: Dark Mode (click for Light)' : 'Current: Light Mode (click for Dark)'}
                   style={{
@@ -178,7 +179,7 @@ export default function Navbar() {
                     padding: '0.45rem 0.8rem',
                     borderRadius: 'var(--radius-full)',
                     border: '1px solid var(--border-light)',
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: 'var(--bg-control)',
                     color: 'var(--text-muted)',
                     fontSize: '0.8rem',
                     fontWeight: 600,
@@ -220,14 +221,14 @@ export default function Navbar() {
                       width: '30px',
                       height: '30px',
                       borderRadius: '50%',
-                      background: 'linear-gradient(135deg, var(--sage-100) 0%, var(--sage-200) 100%)',
+                      background: 'var(--sage-100)',
                       color: 'var(--sage-700)',
                       fontSize: '0.8rem',
                       fontWeight: 700,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      border: '1.5px solid #FFFFFF',
+                      border: '1.5px solid var(--bg-card)',
                       boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
                       flexShrink: 0,
                     }}
@@ -247,7 +248,7 @@ export default function Navbar() {
                     padding: '0.45rem 0.85rem',
                     borderRadius: 'var(--radius-full)',
                     border: '1px solid var(--border-light)',
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: 'var(--bg-control)',
                     color: 'var(--text-muted)',
                     fontSize: '0.825rem',
                     fontWeight: 600,
@@ -305,7 +306,7 @@ export default function Navbar() {
         <div
           style={{
             borderTop: '1px solid var(--border-light)',
-            backgroundColor: '#FFFFFF',
+            backgroundColor: 'var(--bg-card)',
             padding: '1rem 1.25rem 1.5rem',
             boxShadow: 'var(--shadow-lg)',
             display: 'flex',
@@ -336,7 +337,7 @@ export default function Navbar() {
                 width: '36px',
                 height: '36px',
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, var(--sage-200) 0%, var(--sage-300) 100%)',
+                background: 'var(--sage-200)',
                 color: 'var(--sage-700)',
                 fontSize: '0.9rem',
                 fontWeight: 700,
@@ -461,12 +462,12 @@ export default function Navbar() {
 
         .nav-pill:not(.nav-pill-active):hover {
           color: var(--text-main) !important;
-          background-color: rgba(255, 255, 255, 0.7) !important;
+          background-color: var(--bg-nav-hover) !important;
         }
 
         .account-pill:hover {
           border-color: var(--sage-300) !important;
-          box-shadow: 0 2px 8px rgba(66, 112, 84, 0.1) !important;
+          box-shadow: var(--shadow-sm) !important;
           transform: translateY(-1px);
         }
 
@@ -475,7 +476,7 @@ export default function Navbar() {
           border-color: var(--rose-200) !important;
           color: var(--rose-600) !important;
           transform: translateY(-1px);
-          box-shadow: 0 2px 6px rgba(183, 78, 73, 0.1);
+          box-shadow: var(--shadow-sm);
         }
 
         .brand-link:hover div {

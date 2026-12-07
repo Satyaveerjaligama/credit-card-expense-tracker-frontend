@@ -378,7 +378,7 @@ export default function DashboardPage() {
               flexShrink: 0,
               borderColor: alertStatus === 'EXCEEDED' ? 'var(--rose-300)' : 'var(--amber-300)',
               color: alertStatus === 'EXCEEDED' ? 'var(--rose-700)' : 'var(--amber-700)',
-              backgroundColor: '#FFFFFF',
+              backgroundColor: 'var(--bg-control)',
             }}
           >
             <span>Adjust Limit</span>
@@ -397,7 +397,7 @@ export default function DashboardPage() {
         }}
       >
         {/* Card 1: Credit Card Total Limit */}
-        <div className="card" style={{ padding: '1.5rem', backgroundColor: 'var(--slate-blue-50)', borderColor: '#D7E2F0' }}>
+        <div className="card" style={{ padding: '1.5rem', backgroundColor: 'var(--surface-card-slate)', borderColor: 'var(--border-card-slate)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <div
@@ -405,7 +405,8 @@ export default function DashboardPage() {
                   width: '32px',
                   height: '32px',
                   borderRadius: '8px',
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: 'var(--bg-icon-box)',
+                  border: '1px solid var(--border-card-slate)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -443,12 +444,11 @@ export default function DashboardPage() {
             <button
               type="button"
               id="btn-toggle-card-limit"
+              className="btn-icon-surface"
               onClick={() => setShowCardLimit((prev) => !prev)}
               aria-label={showCardLimit ? 'Hide credit limit' : 'Show credit limit'}
               title={showCardLimit ? 'Hide credit limit' : 'Show credit limit'}
               style={{
-                background: '#FFFFFF',
-                border: '1px solid #D7E2F0',
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -456,17 +456,6 @@ export default function DashboardPage() {
                 width: '32px',
                 height: '32px',
                 borderRadius: '8px',
-                color: 'var(--slate-blue-700)',
-                boxShadow: 'var(--shadow-sm)',
-                transition: 'all var(--transition-fast)',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--slate-blue-100)';
-                e.currentTarget.style.borderColor = 'var(--slate-blue-500)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = '#FFFFFF';
-                e.currentTarget.style.borderColor = '#D7E2F0';
               }}
             >
               {showCardLimit ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -481,7 +470,7 @@ export default function DashboardPage() {
           </div>
 
           <div style={{ marginTop: '0.85rem' }}>
-            <div className="progress-container" style={{ backgroundColor: '#D7E2F0', height: '6px' }}>
+            <div className="progress-container" style={{ backgroundColor: 'var(--progress-track-slate)', height: '6px' }}>
               <div
                 className="progress-bar-fill"
                 style={{
@@ -494,7 +483,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Card 2: Personal Spending Limit */}
-        <div className="card" style={{ padding: '1.5rem', backgroundColor: 'var(--sage-50)', borderColor: 'var(--sage-200)' }}>
+        <div className="card" style={{ padding: '1.5rem', backgroundColor: 'var(--surface-card-sage)', borderColor: 'var(--border-card-sage)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <div
@@ -502,7 +491,8 @@ export default function DashboardPage() {
                   width: '32px',
                   height: '32px',
                   borderRadius: '8px',
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: 'var(--bg-icon-box)',
+                  border: '1px solid var(--border-card-sage)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -557,7 +547,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Card 3: Total Amount Spent */}
-        <div className="card" style={{ padding: '1.5rem', backgroundColor: '#FFFFFF' }}>
+        <div className="card" style={{ padding: '1.5rem', backgroundColor: 'var(--bg-card)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <div

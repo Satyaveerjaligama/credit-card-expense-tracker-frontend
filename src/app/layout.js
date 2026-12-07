@@ -11,11 +11,33 @@ export const metadata = {
   keywords: 'credit card tracker, expense tracker, personal budget, credit card limit alert, finance manager',
 };
 
+const THEME_INIT_SCRIPT = `
+(function() {
+  try {
+    var token = localStorage.getItem('cc_token');
+    var theme = 'dark';
+    if (token) {
+      var rawUser = localStorage.getItem('cc_user');
+      if (rawUser) {
+        var parsed = JSON.parse(rawUser);
+        if (parsed && parsed.theme === 'light') {
+          theme = 'light';
+        }
+      }
+    }
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+})();
+`;
+
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
         <AuthProvider>

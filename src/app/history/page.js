@@ -358,12 +358,12 @@ export default function HistoryPage() {
             {/* Gradients */}
             <defs>
               <linearGradient id="sageGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#7BAF8E" stopOpacity="0.9" />
-                <stop offset="100%" stopColor="#CDE2D4" stopOpacity="0.4" />
+                <stop offset="0%" stopColor="var(--chart-sage-top)" stopOpacity="0.92" />
+                <stop offset="100%" stopColor="var(--chart-sage-bottom)" stopOpacity="0.45" />
               </linearGradient>
               <linearGradient id="roseGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#D86D67" stopOpacity="0.9" />
-                <stop offset="100%" stopColor="#F1C3BF" stopOpacity="0.4" />
+                <stop offset="0%" stopColor="var(--chart-rose-top)" stopOpacity="0.92" />
+                <stop offset="100%" stopColor="var(--chart-rose-bottom)" stopOpacity="0.45" />
               </linearGradient>
             </defs>
           </svg>

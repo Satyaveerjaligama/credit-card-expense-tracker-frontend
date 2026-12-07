@@ -229,7 +229,7 @@ export default function DeleteConfirmationModal({
                 gap: '0.35rem',
                 fontSize: '0.75rem',
                 color: 'var(--text-muted)',
-                backgroundColor: '#FFFFFF',
+                backgroundColor: 'var(--bg-card)',
                 padding: '0.4rem 0.6rem',
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border-light)',

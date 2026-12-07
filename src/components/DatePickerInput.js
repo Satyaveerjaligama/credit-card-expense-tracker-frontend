@@ -390,12 +390,12 @@ export default function DatePickerInput({
             ...(align === 'right'
               ? { right: 0, left: 'auto', width: '310px' }
               : { left: 0, width: '320px', maxWidth: '100%' }),
-            backgroundColor: 'rgba(255, 255, 255, 0.98)',
+            backgroundColor: 'var(--bg-popover)',
             backdropFilter: 'blur(16px)',
             WebkitBackdropFilter: 'blur(16px)',
             border: '1px solid var(--border-light)',
             borderRadius: '12px',
-            boxShadow: '0 14px 34px -4px rgba(32, 45, 38, 0.16), 0 4px 12px rgba(32, 45, 38, 0.05)',
+            boxShadow: 'var(--shadow-popover)',
             zIndex: 90,
             padding: '0.6rem',
             display: 'flex',
@@ -442,9 +442,9 @@ export default function DatePickerInput({
                 fontSize: '0.7rem',
                 fontWeight: 600,
                 borderRadius: '5px',
-                border: value === yesterdayStr ? '1px solid var(--amber-400, #FBBF24)' : '1px solid var(--border-light)',
+                border: value === yesterdayStr ? '1px solid var(--amber-400)' : '1px solid var(--border-light)',
                 backgroundColor: value === yesterdayStr ? 'var(--amber-100)' : 'var(--bg-card)',
-                color: value === yesterdayStr ? 'var(--amber-700, #B45309)' : 'var(--text-main)',
+                color: value === yesterdayStr ? 'var(--amber-700)' : 'var(--text-main)',
                 cursor: 'pointer',
                 transition: 'all var(--transition-fast)',
               }}

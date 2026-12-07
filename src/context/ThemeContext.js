@@ -8,7 +8,7 @@ const ThemeContext = createContext(null);
 export function ThemeProvider({ children }) {
   const { isAuthenticated, user, updateThemePreference } = useAuth();
   // Unauthenticated (login/register) theme is ephemeral in-memory state only (never persisted)
-  const [guestTheme, setGuestTheme] = useState('light');
+  const [guestTheme, setGuestTheme] = useState('dark');
   const [savingTheme, setSavingTheme] = useState(false);
 
   const theme = isAuthenticated

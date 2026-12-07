@@ -413,7 +413,7 @@ export default function LimitsPage() {
           {/* Test Spend Slider */}
           <div
             style={{
-              backgroundColor: '#FFFFFF',
+              backgroundColor: 'var(--bg-card)',
               padding: '1rem',
               borderRadius: 'var(--radius-sm)',
               border: '1px solid var(--border-light)',
@@ -535,7 +535,7 @@ export default function LimitsPage() {
           </div>
 
           {/* Visual Progress Bar */}
-          <div style={{ backgroundColor: '#FFFFFF', padding: '1rem', borderRadius: 'var(--radius-sm)' }}>
+          <div style={{ backgroundColor: 'var(--bg-card)', padding: '1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-light)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '0.35rem' }}>
               <span>Progress against Personal Limit:</span>
               <strong>{simPercent.toFixed(1)}%</strong>
