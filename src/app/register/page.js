@@ -3,19 +3,15 @@
 import React, { useState } from 'react';
 import NextLink from 'next/link';
 import { useAuth } from '../../context/AuthContext';
-import { useTheme } from '../../context/ThemeContext';
 import {
   CreditCard,
   ArrowRight,
   ShieldCheck,
   AlertTriangle,
-  Sun,
-  Moon,
 } from 'lucide-react';
 
 export default function RegisterPage() {
   const { register } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -76,22 +72,6 @@ export default function RegisterPage() {
           borderRadius: 'var(--radius-lg)',
         }}
       >
-        {/* Ephemeral Light/Dark Mode Toggle (not saved) */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem' }}>
-          <button
-            type="button"
-            id="btn-register-theme-toggle"
-            onClick={toggleTheme}
-            className="btn btn-secondary btn-sm"
-            aria-label={theme === 'dark' ? 'Current mode: Dark. Switch to light mode' : 'Current mode: Light. Switch to dark mode'}
-            title={theme === 'dark' ? 'Current: Dark Mode (click for Light)' : 'Current: Light Mode (click for Dark)'}
-            style={{ fontSize: '0.75rem', padding: '0.35rem 0.7rem' }}
-          >
-            {theme === 'dark' ? <Moon size={14} /> : <Sun size={14} />}
-            <span>{theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
-          </button>
-        </div>
-
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
           <div

@@ -18,6 +18,37 @@ import {
   Moon,
 } from 'lucide-react';
 
+function ThemeToggleButton({ theme, toggleTheme, savingTheme }) {
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      disabled={savingTheme}
+      id="btn-theme-toggle"
+      className="theme-toggle-btn"
+      aria-label={theme === 'dark' ? 'Current mode: Dark. Switch to light mode' : 'Current mode: Light. Switch to dark mode'}
+      title={theme === 'dark' ? 'Current: Dark Mode (click for Light)' : 'Current: Light Mode (click for Dark)'}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.4rem',
+        padding: '0.45rem 0.8rem',
+        borderRadius: 'var(--radius-full)',
+        border: '1px solid var(--border-light)',
+        backgroundColor: 'var(--bg-control)',
+        color: 'var(--text-muted)',
+        fontSize: '0.8rem',
+        fontWeight: 600,
+        cursor: savingTheme ? 'wait' : 'pointer',
+        transition: 'all var(--transition-fast)',
+      }}
+    >
+      {theme === 'dark' ? <Moon size={14} strokeWidth={2.2} /> : <Sun size={14} strokeWidth={2.2} />}
+      <span>{theme === 'dark' ? 'Dark' : 'Light'}</span>
+    </button>
+  );
+}
+
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme, savingTheme } = useTheme();
@@ -164,32 +195,7 @@ export default function Navbar() {
                 }}
               >
                 {/* Theme Switch Button (Persisted to DB) */}
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  disabled={savingTheme}
-                  id="btn-theme-toggle"
-                  className="theme-toggle-btn"
-                  aria-label={theme === 'dark' ? 'Current mode: Dark. Switch to light mode' : 'Current mode: Light. Switch to dark mode'}
-                  title={theme === 'dark' ? 'Current: Dark Mode (click for Light)' : 'Current: Light Mode (click for Dark)'}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.45rem 0.8rem',
-                    borderRadius: 'var(--radius-full)',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-control)',
-                    color: 'var(--text-muted)',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: savingTheme ? 'wait' : 'pointer',
-                    transition: 'all var(--transition-fast)',
-                  }}
-                >
-                  {theme === 'dark' ? <Moon size={14} strokeWidth={2.2} /> : <Sun size={14} strokeWidth={2.2} />}
-                  <span>{theme === 'dark' ? 'Dark' : 'Light'}</span>
-                </button>
+                <ThemeToggleButton theme={theme} toggleTheme={toggleTheme} savingTheme={savingTheme} />
 
                 {/* Account Section with User Name */}
                 <Link
@@ -285,8 +291,8 @@ export default function Navbar() {
               </button>
             </>
           ) : isAuthPage ? (
-            // On login / register pages, keep header minimalist
-            null
+            // On login / register pages, keep header minimalist with theme toggle on the right
+            <ThemeToggleButton theme={theme} toggleTheme={toggleTheme} savingTheme={savingTheme} />
           ) : (
             // Guest / Logged out state
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
