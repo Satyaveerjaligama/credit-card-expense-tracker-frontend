@@ -22,14 +22,12 @@ export const SOURCE_OPTIONS = [
   { value: 'manual', label: 'Manual' },
   { value: 'sms_sync', label: 'Bank SMS' },
   { value: 'email_sync', label: 'Email Sync' },
-  { value: 'statement_import', label: 'Statement Import' },
 ];
 
 const SOURCE_LABELS = {
   manual: 'Manual',
   sms_sync: 'Bank SMS',
   email_sync: 'Email Sync',
-  statement_import: 'Statement Import',
 };
 
 const CATEGORY_OPTIONS = [

@@ -27,12 +27,7 @@ export const ALLOWED_PAYMENT_METHODS = [
 
 export const ALLOWED_TRANSACTION_SOURCES = ['manual', 'sms_sync', 'statement_import'];
 
-export const ALLOWED_TRANSACTION_FILTER_SOURCES = [
-  'manual',
-  'sms_sync',
-  'email_sync',
-  'statement_import',
-];
+export const ALLOWED_TRANSACTION_FILTER_SOURCES = ['manual', 'sms_sync', 'email_sync'];
 
 export const ALLOWED_TRANSACTION_SORTS = [
   '-date',

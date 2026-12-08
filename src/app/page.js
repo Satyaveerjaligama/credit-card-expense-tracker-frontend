@@ -895,10 +895,6 @@ export default function DashboardPage() {
                           <span className="badge badge-slate" style={{ fontSize: '0.7rem' }}>
                             <Mail size={10} /> Email Sync
                           </span>
-                        ) : txn.source === 'statement_import' ? (
-                          <span className="badge badge-lavender" style={{ fontSize: '0.7rem' }}>
-                            Statement Import
-                          </span>
                         ) : (
                           <span className="badge badge-sage" style={{ fontSize: '0.7rem' }}>
                             Manual
