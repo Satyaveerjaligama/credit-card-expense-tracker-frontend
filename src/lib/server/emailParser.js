@@ -17,6 +17,7 @@ const DEBIT_HINT_PATTERNS = [
 function normalizeEmailText(subject = '', textBody = '') {
   const combined = `${subject}\n${textBody}`
     .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/(^|[\s(])\*+([^*\n]+?)\*+(?=[\s).,;:]|$)/g, '$1$2')
     .replace(/\r/g, '\n')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{2,}/g, '\n')
@@ -35,9 +36,9 @@ function normalizeEmailText(subject = '', textBody = '') {
  * Parse transaction date/time from bank email body, falling back to the email's received timestamp.
  */
 function extractTransactionDate(text, fallbackDate) {
-  // Match formats like: 06-Dec-26 20:15:30, 06/12/2026 08:15 PM, 06-12-2026 at 20:15
+  // Match formats like: 06-Dec-26 20:15:30, 05 Dec, 2026 at 12:10:59, 06/12/2026 08:15 PM
   const dmyMonthName = text.match(
-    /\b(\d{1,2})[-/\s](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-/\s](\d{2,4})(?:[\s,at]+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?))?/i
+    /\b(\d{1,2})[-/\s](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-/\s,]+(\d{2,4})(?:[\s,at]+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?))?/i
   );
   if (dmyMonthName) {
     const [, day, mon, rawYear, timePart] = dmyMonthName;
@@ -84,6 +85,65 @@ function extractTransactionDate(text, fallbackDate) {
   }
 
   return new Date();
+}
+
+const MERCHANT_STOP_BEFORE =
+  '(?=\\s+(?:on|dated|date|ref|utr|avl|avail|available|for\\s+any|if\\s+not|not\\s+you|via|from|ending|card)\\b|[.,;\\n]|$)';
+
+const INVALID_MERCHANT_PREFIX =
+  /^(?:\d{1,2}:\d{2}|(?:inr|rs\.?|usd)\b|\$|₹|\d+(?:[.,]\d+)?$|inform|notify|advise|confirm|alert|remind|update|request|avail|availing|know|view|check|click|report|block|call|contact|learn|your|the|this|that|you|our|us|any|card|credit\s+card|debit\s+card|account|bank)\b/i;
+
+function cleanMerchantCandidate(raw) {
+  if (!raw) return '';
+  return raw
+    .replace(/^[\s*"'`_:-]+|[\s*"'`_:-]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function isValidMerchantCandidate(candidate) {
+  if (!candidate || candidate.length < 2) return false;
+  if (!/[A-Za-z]{2,}/.test(candidate)) return false;
+  if (INVALID_MERCHANT_PREFIX.test(candidate)) return false;
+  if (/^(card|credit card|your card|account|merchant|payee|unknown)$/i.test(candidate)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Extract merchant / payee name from normalized bank alert text using prioritized patterns.
+ */
+export function extractMerchant(text = '') {
+  const patterns = [
+    new RegExp(
+      `\\b(?:merchant(?:\\s+name)?|payee|beneficiary|vendor)\\s*[:\\-]\\s*([^\\n.,;]{2,60}?)${MERCHANT_STOP_BEFORE}`,
+      'gi'
+    ),
+    new RegExp(
+      `\\b(?:towards|info\\s*[:\\-]?|vpa\\s*[:\\-]?)\\s+\\*?([A-Za-z0-9][A-Za-z0-9\\s&'.*/_-]{1,50}?)${MERCHANT_STOP_BEFORE}`,
+      'gi'
+    ),
+    new RegExp(
+      `\\b(?:spent|used|charged|purchase|purchased|transaction|txn|debited|paid)\\s+(?:at|to)\\s+\\*?([A-Za-z0-9][A-Za-z0-9\\s&'.*/_-]{1,50}?)${MERCHANT_STOP_BEFORE}`,
+      'gi'
+    ),
+    new RegExp(
+      `\\b(?:at|to)\\s+\\*?([A-Za-z0-9][A-Za-z0-9\\s&'.*/_-]{1,50}?)${MERCHANT_STOP_BEFORE}`,
+      'gi'
+    ),
+  ];
+
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      const candidate = cleanMerchantCandidate(match[1]);
+      if (isValidMerchantCandidate(candidate)) {
+        return candidate.slice(0, 100);
+      }
+    }
+  }
+
+  return 'Card Payment';
 }
 
 /**
@@ -135,16 +195,7 @@ export function parseBankEmail({ subject = '', textBody = '', emailDate = null }
   }
 
   // 3. Extract Merchant / Payee
-  let merchant = 'Card Payment';
-  const merchantMatch = withoutLimits.match(
-    /(?:at|to|towards|merchant(?:\s+name)?\s*:?|info\s*:?)\s+([A-Za-z0-9][A-Za-z0-9\s&'.*/_-]{1,45}?)(?=\s+(?:on|dated|date|ref|utr|avl|avail|available|for\s+any|if\s+not|not\s+you|via)\b|[.,\n]|$)/i
-  );
-  if (merchantMatch?.[1]) {
-    const cleaned = merchantMatch[1].trim().replace(/\s{2,}/g, ' ');
-    if (cleaned.length >= 2 && !/^(card|credit card|your card|account)$/i.test(cleaned)) {
-      merchant = cleaned.slice(0, 100);
-    }
-  }
+  const merchant = extractMerchant(withoutLimits);
 
   // 4. Extract Date/Time & Category
   const date = extractTransactionDate(withoutLimits, emailDate);

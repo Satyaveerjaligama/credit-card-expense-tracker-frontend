@@ -7,6 +7,7 @@ import {
   handleApiError,
 } from '@/lib/server/auth';
 import { inferCategory } from '@/lib/server/billingCycle';
+import { extractMerchant } from '@/lib/server/emailParser';
 import { RATE_LIMIT_POLICIES } from '@/lib/server/rateLimit';
 import { MAX_SMS_LENGTH, MAX_TRANSACTION_AMOUNT } from '@/lib/server/validation';
 
@@ -63,13 +64,7 @@ export async function POST(request) {
     }
 
     // 2. Extract Merchant
-    let merchant = 'Unknown Merchant';
-    const merchantRegex =
-      /(?:at|to|vpa|info)\s+([A-Za-z0-9\s&'.-]{2,30}?)(?:\s+on|\s+ref|\s+avl|\s+available|\.|\n|$)/i;
-    const merchantMatch = text.match(merchantRegex);
-    if (merchantMatch && merchantMatch[1]) {
-      merchant = merchantMatch[1].trim().replace(/\s{2,}/g, ' ');
-    }
+    const merchant = extractMerchant(text);
 
     // 3. Extract Card Last 4
     let cardLast4 = null;
@@ -84,7 +79,7 @@ export async function POST(request) {
 
     const parsedResult = {
       amount: amount || 0,
-      merchant: merchant !== 'Unknown Merchant' ? merchant : 'Card Payment',
+      merchant,
       category,
       date: new Date(),
       cardLast4,
