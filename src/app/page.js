@@ -40,6 +40,7 @@ import {
   EyeOff,
   CheckCircle2,
   X,
+  Loader2,
 } from 'lucide-react';
 
 const CATEGORY_ICONS = {
@@ -69,6 +70,7 @@ export default function DashboardPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, totalCount: 0 });
+  const [paginationAction, setPaginationAction] = useState(null); // 'prev' | 'next' | null
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -105,8 +107,15 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
       setRefreshing(false);
+      setPaginationAction(null);
     }
   }, [search, page]);
+
+  const handlePageChange = (nextPage, direction) => {
+    if (refreshing || nextPage < 1 || nextPage > pagination.totalPages) return;
+    setPaginationAction(direction);
+    setPage(nextPage);
+  };
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -659,27 +668,45 @@ export default function DashboardPage() {
         </div>
 
         {/* Transactions Table */}
-        <div className="table-wrapper">
-          <table className="custom-table" id="transactions-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Merchant</th>
-                <th>Category</th>
-                <th>Source</th>
-                <th>Notes</th>
-                <th style={{ textAlign: 'right' }}>Amount</th>
-                <th style={{ textAlign: 'center' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
+        <div style={{ position: 'relative' }}>
+          {refreshing && !loading && (
+            <div
+              className="table-loading-overlay"
+              id="transactions-table-loader"
+              role="status"
+              aria-live="polite"
+              aria-label={paginationAction ? `Loading page ${page}` : 'Loading transactions'}
+            >
+              <div className="table-loading-pill">
+                <Loader2 size={16} className="spin-loader" color="var(--sage-600)" />
+                <span>{paginationAction ? `Loading page ${page}...` : 'Loading transactions...'}</span>
+              </div>
+            </div>
+          )}
+          <div className="table-wrapper" aria-busy={loading || refreshing}>
+            <table className="custom-table" id="transactions-table">
+              <thead>
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-                    Loading transactions...
-                  </td>
+                  <th>Date</th>
+                  <th>Merchant</th>
+                  <th>Category</th>
+                  <th>Source</th>
+                  <th>Notes</th>
+                  <th style={{ textAlign: 'right' }}>Amount</th>
+                  <th style={{ textAlign: 'center' }}>Actions</th>
                 </tr>
-              ) : transactions.length === 0 ? (
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem' }}>
+                        <Loader2 size={16} className="spin-loader" color="var(--sage-600)" />
+                        <span>Loading transactions...</span>
+                      </div>
+                    </td>
+                  </tr>
+                ) : transactions.length === 0 ? (
                 <tr>
                   <td colSpan="7" style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
@@ -804,8 +831,9 @@ export default function DashboardPage() {
                   );
                 })
               )}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         {/* Pagination */}
@@ -825,18 +853,28 @@ export default function DashboardPage() {
             </span>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <button
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
+                type="button"
+                id="btn-pagination-prev"
+                disabled={page <= 1 || refreshing}
+                onClick={() => handlePageChange(page - 1, 'prev')}
                 className="btn btn-secondary btn-sm"
               >
-                Previous
+                {refreshing && paginationAction === 'prev' && (
+                  <Loader2 size={14} className="spin-loader" />
+                )}
+                <span>Previous</span>
               </button>
               <button
-                disabled={page >= pagination.totalPages}
-                onClick={() => setPage(page + 1)}
+                type="button"
+                id="btn-pagination-next"
+                disabled={page >= pagination.totalPages || refreshing}
+                onClick={() => handlePageChange(page + 1, 'next')}
                 className="btn btn-secondary btn-sm"
               >
-                Next
+                <span>Next</span>
+                {refreshing && paginationAction === 'next' && (
+                  <Loader2 size={14} className="spin-loader" />
+                )}
               </button>
             </div>
           </div>
