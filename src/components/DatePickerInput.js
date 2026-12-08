@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Check,
   RotateCcw,
+  X,
 } from 'lucide-react';
 
 const MONTH_NAMES = [
@@ -65,6 +66,13 @@ function formatReadableDate(dateStr) {
   return `${dayNames[d.getDay()]}, ${String(d.getDate()).padStart(2, '0')} ${monthShorts[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+function formatCompactDate(dateStr) {
+  if (!dateStr) return '';
+  const d = parseISODate(dateStr);
+  const monthShorts = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${String(d.getDate()).padStart(2, '0')} ${monthShorts[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 /**
  * Modern, accessible DatePickerInput component for SwipeSense.
  * Replaces basic browser HTML <input type="date"> with a polished, theme-aligned
@@ -80,6 +88,9 @@ export default function DatePickerInput({
   error = '',
   width = '100%',
   align = 'left',
+  compact = false,
+  clearable = false,
+  placeholder = 'Select date',
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
@@ -275,107 +286,172 @@ export default function DatePickerInput({
       />
 
       {/* Trigger Button */}
-      <button
-        ref={triggerRef}
-        type="button"
-        id={`${id}-trigger`}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        aria-controls={`${id}-calendar`}
-        disabled={disabled}
-        onClick={handleToggle}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.65rem',
-          padding: '0.45rem 0.75rem',
-          fontSize: '0.9rem',
-          fontFamily: 'inherit',
-          backgroundColor: isOpen ? 'var(--sage-50)' : 'var(--bg-card)',
-          border: isOpen
-            ? '1.5px solid var(--sage-500)'
-            : error
-            ? '1px solid var(--rose-400)'
-            : '1px solid var(--border-medium)',
-          borderRadius: 'var(--radius-sm)',
-          boxShadow: isOpen
-            ? '0 0 0 3px rgba(87, 142, 108, 0.18), var(--shadow-sm)'
-            : 'var(--shadow-sm)',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          transition: 'all var(--transition-fast)',
-          textAlign: 'left',
-        }}
-      >
-        {/* Left: Calendar Icon Box & Formatted Date */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
-          <div
+      <div style={{ position: 'relative', width: '100%' }}>
+        <button
+          ref={triggerRef}
+          type="button"
+          id={`${id}-trigger`}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          aria-controls={`${id}-calendar`}
+          aria-label={label}
+          disabled={disabled}
+          onClick={handleToggle}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: compact ? '0.5rem' : '0.65rem',
+            padding: compact ? '0.65rem 0.875rem' : '0.45rem 0.75rem',
+            paddingRight: compact && clearable && value && !disabled ? '2.25rem' : compact ? '0.875rem' : '0.75rem',
+            fontSize: compact ? '0.875rem' : '0.9rem',
+            fontFamily: 'inherit',
+            backgroundColor: isOpen ? 'var(--sage-50)' : 'var(--bg-card)',
+            border: isOpen
+              ? compact
+                ? '1px solid var(--sage-400)'
+                : '1.5px solid var(--sage-500)'
+              : error
+              ? '1px solid var(--rose-400)'
+              : '1px solid var(--border-medium)',
+            borderRadius: 'var(--radius-sm)',
+            boxShadow: isOpen
+              ? '0 0 0 3px rgba(87, 142, 108, 0.18), var(--shadow-sm)'
+              : 'var(--shadow-sm)',
+            cursor: disabled ? 'not-allowed' : 'pointer',
+            transition: 'all var(--transition-fast)',
+            textAlign: 'left',
+          }}
+        >
+          {compact ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flex: 1 }}>
+              <Calendar
+                size={15}
+                strokeWidth={2.2}
+                style={{
+                  color: value || isOpen ? 'var(--sage-600)' : 'var(--text-faint)',
+                  flexShrink: 0,
+                }}
+              />
+              <span
+                style={{
+                  fontWeight: value ? 600 : 400,
+                  color: value ? 'var(--text-main)' : 'var(--text-faint)',
+                  fontSize: '0.85rem',
+                  lineHeight: 1.25,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {value ? formatCompactDate(value) : placeholder}
+              </span>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+              <div
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  backgroundColor: 'var(--sage-100)',
+                  color: 'var(--sage-700)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
+                }}
+              >
+                <Calendar size={16} strokeWidth={2.2} />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'nowrap' }}>
+                  <span
+                    style={{
+                      fontWeight: 600,
+                      color: 'var(--text-main)',
+                      fontSize: '0.875rem',
+                      lineHeight: 1.25,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {formatReadableDate(value)}
+                  </span>
+                  {relativeBadge && (
+                    <span
+                      className={`badge ${relativeBadge.type}`}
+                      style={{ fontSize: '0.65rem', padding: '0.1rem 0.4rem', lineHeight: 1 }}
+                    >
+                      {relativeBadge.text}
+                    </span>
+                  )}
+                </div>
+                <span
+                  style={{
+                    fontSize: '0.7rem',
+                    color: 'var(--text-muted)',
+                    lineHeight: 1.15,
+                    fontFamily: 'var(--font-mono, monospace)',
+                  }}
+                >
+                  {value || 'YYYY-MM-DD'}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Right: Chevron (hidden when compact clear button is shown) */}
+          {!(compact && clearable && value && !disabled) && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                color: 'var(--text-muted)',
+                transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                flexShrink: 0,
+              }}
+            >
+              <ChevronDown size={compact ? 14 : 16} strokeWidth={2.2} />
+            </div>
+          )}
+        </button>
+
+        {compact && clearable && value && !disabled && (
+          <button
+            type="button"
+            id={`${id}-clear`}
+            aria-label={`Clear ${label}`}
+            title={`Clear ${label}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange?.('');
+              setIsOpen(false);
+            }}
             style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '8px',
-              backgroundColor: 'var(--sage-100)',
-              color: 'var(--sage-700)',
+              position: 'absolute',
+              right: '8px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              width: '22px',
+              height: '22px',
+              borderRadius: '6px',
+              border: 'none',
+              background: 'transparent',
+              color: 'var(--text-muted)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              flexShrink: 0,
-              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
+              cursor: 'pointer',
             }}
           >
-            <Calendar size={16} strokeWidth={2.2} />
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'nowrap' }}>
-              <span
-                style={{
-                  fontWeight: 600,
-                  color: 'var(--text-main)',
-                  fontSize: '0.875rem',
-                  lineHeight: 1.25,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {formatReadableDate(value)}
-              </span>
-              {relativeBadge && (
-                <span
-                  className={`badge ${relativeBadge.type}`}
-                  style={{ fontSize: '0.65rem', padding: '0.1rem 0.4rem', lineHeight: 1 }}
-                >
-                  {relativeBadge.text}
-                </span>
-              )}
-            </div>
-            <span
-              style={{
-                fontSize: '0.7rem',
-                color: 'var(--text-muted)',
-                lineHeight: 1.15,
-                fontFamily: 'var(--font-mono, monospace)',
-              }}
-            >
-              {value || 'YYYY-MM-DD'}
-            </span>
-          </div>
-        </div>
-
-        {/* Right: Chevron */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            color: 'var(--text-muted)',
-            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-            transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-            flexShrink: 0,
-          }}
-        >
-          <ChevronDown size={16} strokeWidth={2.2} />
-        </div>
-      </button>
+            <X size={14} />
+          </button>
+        )}
+      </div>
 
       {/* Floating Calendar Popover */}
       {isOpen && (
@@ -388,8 +464,10 @@ export default function DatePickerInput({
             position: 'absolute',
             top: 'calc(100% + 6px)',
             ...(align === 'right'
-              ? { right: 0, left: 'auto', width: '310px' }
-              : { left: 0, width: '320px', maxWidth: '100%' }),
+              ? { right: 0, left: 'auto', width: 'min(310px, calc(100vw - 2.5rem))' }
+              : { left: 0, width: 'min(315px, calc(100vw - 2.5rem))' }),
+            maxHeight: 'none',
+            overflowY: 'visible',
             backgroundColor: 'var(--bg-popover)',
             backdropFilter: 'blur(16px)',
             WebkitBackdropFilter: 'blur(16px)',
@@ -682,24 +760,44 @@ export default function DatePickerInput({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              gap: '0.5rem',
               fontSize: '0.75rem',
             }}
           >
             <span style={{ color: 'var(--text-muted)' }}>
               Selected: <strong style={{ color: 'var(--text-main)' }}>{value || 'None'}</strong>
             </span>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="btn btn-secondary btn-sm"
-              style={{
-                fontSize: '0.725rem',
-                padding: '0.2rem 0.55rem',
-                borderRadius: '5px',
-              }}
-            >
-              Done
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              {clearable && value && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange?.('');
+                    setIsOpen(false);
+                  }}
+                  className="btn btn-secondary btn-sm"
+                  style={{
+                    fontSize: '0.725rem',
+                    padding: '0.2rem 0.55rem',
+                    borderRadius: '5px',
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="btn btn-secondary btn-sm"
+                style={{
+                  fontSize: '0.725rem',
+                  padding: '0.2rem 0.55rem',
+                  borderRadius: '5px',
+                }}
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -57,7 +57,7 @@ export default function TrackingGuideModal({ isOpen, onClose }) {
       howItWorks: [
         'Click "Record Expense" on the Dashboard and enter the amount, merchant, category (11 categories), date, and optional private description.',
         'Totals are calculated across your configured Billing Cycle Start Day (1–28 in Limit settings) and immediately evaluate WARNING and EXCEEDED threshold alerts.',
-        'Search transactions by merchant, edit details, or delete entries anytime directly from the Dashboard table.',
+        'Filter transactions by merchant, category, source, or date, edit details, or delete entries anytime directly from the Dashboard table.',
       ],
       pros: 'Complete control over custom descriptions, categories, and instant budget feedback.',
     },

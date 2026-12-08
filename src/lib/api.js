@@ -117,8 +117,17 @@ export const api = {
   getTransactions: (params = {}) => {
     const query = new URLSearchParams();
     if (params.category && params.category !== 'All') query.append('category', params.category);
-    if (params.search) query.append('search', params.search);
-    if (params.month) query.append('month', params.month);
+    if (params.source && params.source !== 'All') query.append('source', params.source);
+    if (params.merchant && params.merchant.trim()) query.append('merchant', params.merchant.trim());
+    if (params.date) {
+      query.append('date', params.date);
+    } else {
+      if (params.startDate) query.append('startDate', params.startDate);
+      if (params.endDate) query.append('endDate', params.endDate);
+    }
+    if ((params.date || params.startDate || params.endDate) && typeof window !== 'undefined') {
+      query.append('tzOffset', String(Math.round(new Date().getTimezoneOffset())));
+    }
     if (params.page) query.append('page', params.page);
     if (params.limit) query.append('limit', params.limit);
     const qs = query.toString();

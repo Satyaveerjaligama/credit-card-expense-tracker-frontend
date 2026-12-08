@@ -10,15 +10,16 @@ import { getBillingCycleRange, inferCategory } from '@/lib/server/billingCycle';
 import {
   ALLOWED_CATEGORIES,
   ALLOWED_PAYMENT_METHODS,
+  ALLOWED_TRANSACTION_FILTER_SOURCES,
   ALLOWED_TRANSACTION_SOURCES,
   ALLOWED_TRANSACTION_SORTS,
   MAX_MERCHANT_LENGTH,
   MAX_NOTES_LENGTH,
   MAX_SEARCH_LENGTH,
   MAX_TRANSACTION_AMOUNT,
-  MONTH_REGEX,
   isFiniteNumber,
   isValidDateInput,
+  parseDateFilterBoundary,
 } from '@/lib/server/validation';
 
 function escapeRegex(value) {
@@ -32,8 +33,12 @@ export async function GET(request) {
 
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category');
-    const search = searchParams.get('search');
-    const month = searchParams.get('month');
+    const source = searchParams.get('source');
+    const merchant = searchParams.get('merchant');
+    const singleDate = searchParams.get('date');
+    const startDate = searchParams.get('startDate');
+    const endDate = searchParams.get('endDate');
+    const rawTzOffset = searchParams.get('tzOffset');
     const page = searchParams.get('page') || '1';
     const limit = searchParams.get('limit') || '20';
     const rawSort = searchParams.get('sort') || '-date';
@@ -51,20 +56,83 @@ export async function GET(request) {
       query.category = category;
     }
 
-    if (search && search.trim()) {
-      const trimmedSearch = search.trim().slice(0, MAX_SEARCH_LENGTH);
-      query.merchant = { $regex: escapeRegex(trimmedSearch), $options: 'i' };
-    }
-
-    if (month && month.trim()) {
-      const trimmedMonth = month.trim();
-      if (!MONTH_REGEX.test(trimmedMonth)) {
+    if (source && source !== 'All') {
+      if (!ALLOWED_TRANSACTION_FILTER_SOURCES.includes(source)) {
         return NextResponse.json(
-          { success: false, message: 'Month filter must be formatted as YYYY-MM' },
+          { success: false, message: 'Invalid source filter' },
           { status: 400 }
         );
       }
-      query.billingMonth = trimmedMonth;
+      query.source = source;
+    }
+
+    if (merchant && merchant.trim()) {
+      const trimmedMerchant = merchant.trim().slice(0, MAX_SEARCH_LENGTH);
+      query.merchant = { $regex: escapeRegex(trimmedMerchant), $options: 'i' };
+    }
+
+    let tzOffsetMinutes = 0;
+    if (rawTzOffset !== null && rawTzOffset !== '') {
+      const parsedOffset = Number(rawTzOffset);
+      if (!Number.isInteger(parsedOffset) || parsedOffset < -840 || parsedOffset > 840) {
+        return NextResponse.json(
+          { success: false, message: 'Invalid timezone offset' },
+          { status: 400 }
+        );
+      }
+      tzOffsetMinutes = parsedOffset;
+    }
+
+    const hasSingleDate = Boolean(singleDate && singleDate.trim());
+    const hasStartDate = Boolean(startDate && startDate.trim());
+    const hasEndDate = Boolean(endDate && endDate.trim());
+
+    if (hasSingleDate && (hasStartDate || hasEndDate)) {
+      return NextResponse.json(
+        { success: false, message: 'Cannot combine single date filter with date range parameters' },
+        { status: 400 }
+      );
+    }
+
+    if (hasSingleDate) {
+      const dayStart = parseDateFilterBoundary(singleDate, 'start', tzOffsetMinutes);
+      const dayEnd = parseDateFilterBoundary(singleDate, 'end', tzOffsetMinutes);
+      if (!dayStart || !dayEnd) {
+        return NextResponse.json(
+          { success: false, message: 'Invalid single date filter. Expected YYYY-MM-DD' },
+          { status: 400 }
+        );
+      }
+      query.date = { $gte: dayStart, $lte: dayEnd };
+    } else if (hasStartDate || hasEndDate) {
+      const dateQuery = {};
+      if (hasStartDate) {
+        const parsedStart = parseDateFilterBoundary(startDate, 'start', tzOffsetMinutes);
+        if (!parsedStart) {
+          return NextResponse.json(
+            { success: false, message: 'Invalid startDate filter. Expected YYYY-MM-DD' },
+            { status: 400 }
+          );
+        }
+        dateQuery.$gte = parsedStart;
+      }
+      if (hasEndDate) {
+        const parsedEnd = parseDateFilterBoundary(endDate, 'end', tzOffsetMinutes);
+        if (!parsedEnd) {
+          return NextResponse.json(
+            { success: false, message: 'Invalid endDate filter. Expected YYYY-MM-DD' },
+            { status: 400 }
+          );
+        }
+        dateQuery.$lte = parsedEnd;
+      }
+      if (dateQuery.$gte && dateQuery.$lte && dateQuery.$gte > dateQuery.$lte) {
+        return NextResponse.json(
+          { success: false, message: 'Start date cannot be after end date' },
+          { status: 400 }
+        );
+      }
+      query.date = dateQuery;
     }
 
     const pageNum = Math.min(10000, Math.max(1, parseInt(page, 10) || 1));

@@ -8,6 +8,7 @@ import AddTransactionModal from '../components/AddTransactionModal';
 import EditTransactionModal from '../components/EditTransactionModal';
 import TrackingGuideModal from '../components/TrackingGuideModal';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
+import TransactionFilters from '../components/TransactionFilters';
 import { formatIndianNumber } from '../lib/formatters';
 import {
   CreditCard,
@@ -19,7 +20,6 @@ import {
   MessageSquare,
   Mail,
   HelpCircle,
-  Search,
   Trash2,
   Pencil,
   Lock,
@@ -41,6 +41,8 @@ import {
   CheckCircle2,
   X,
   Loader2,
+  SlidersHorizontal,
+  ChevronDown,
 } from 'lucide-react';
 
 const CATEGORY_ICONS = {
@@ -57,6 +59,16 @@ const CATEGORY_ICONS = {
   Other: MoreHorizontal,
 };
 
+const INITIAL_FILTERS = {
+  merchant: '',
+  category: 'All',
+  source: 'All',
+  dateMode: 'single',
+  date: '',
+  startDate: '',
+  endDate: '',
+};
+
 export default function DashboardPage() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
 
@@ -67,7 +79,10 @@ export default function DashboardPage() {
   const [showCardLimit, setShowCardLimit] = useState(false);
 
   // Filters
-  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+  const [debouncedMerchant, setDebouncedMerchant] = useState('');
+  const [filteredTotalAmount, setFilteredTotalAmount] = useState(0);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, totalCount: 0 });
   const [paginationAction, setPaginationAction] = useState(null); // 'prev' | 'next' | null
@@ -82,25 +97,72 @@ export default function DashboardPage() {
   const [emailSyncing, setEmailSyncing] = useState(false);
   const [emailSyncNotice, setEmailSyncNotice] = useState(null);
 
+  useEffect(() => {
+    const trimmed = filters.merchant.trim();
+    const timer = setTimeout(() => {
+      setDebouncedMerchant(trimmed);
+    }, trimmed ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [filters.merchant]);
+
+  const handleFilterChange = (nextFilters) => {
+    setFilters(nextFilters);
+    setPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setFilters(INITIAL_FILTERS);
+    setDebouncedMerchant('');
+    setPage(1);
+  };
+
+  const hasInvalidDateRange =
+    filters.dateMode === 'range' &&
+    Boolean(filters.startDate && filters.endDate && filters.startDate > filters.endDate);
+
+  const hasActiveFilters = Boolean(
+    filters.merchant.trim() ||
+      filters.category !== 'All' ||
+      filters.source !== 'All' ||
+      filters.date ||
+      filters.startDate ||
+      filters.endDate
+  );
+
+  const activeFilterCount =
+    (filters.merchant.trim() ? 1 : 0) +
+    (filters.category !== 'All' ? 1 : 0) +
+    (filters.source !== 'All' ? 1 : 0) +
+    (filters.date || filters.startDate || filters.endDate ? 1 : 0);
+
   const fetchDashboardData = useCallback(async () => {
     try {
       setRefreshing(true);
-      const [overviewRes, txnsRes] = await Promise.all([
-        api.getLimitsOverview(),
-        api.getTransactions({
-          search,
-          page,
-          limit: 15,
-        }),
-      ]);
+
+      const overviewPromise = api.getLimitsOverview();
+      const txnsPromise = hasInvalidDateRange
+        ? Promise.resolve(null)
+        : api.getTransactions({
+            category: filters.category,
+            source: filters.source,
+            merchant: debouncedMerchant,
+            date: filters.dateMode === 'single' ? filters.date : '',
+            startDate: filters.dateMode === 'range' ? filters.startDate : '',
+            endDate: filters.dateMode === 'range' ? filters.endDate : '',
+            page,
+            limit: 15,
+          });
+
+      const [overviewRes, txnsRes] = await Promise.all([overviewPromise, txnsPromise]);
 
       if (overviewRes.success) {
         setOverview(overviewRes.data);
       }
 
-      if (txnsRes.success) {
+      if (txnsRes?.success) {
         setTransactions(txnsRes.data);
         setPagination(txnsRes.pagination);
+        setFilteredTotalAmount(txnsRes.filteredTotalAmount || 0);
       }
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
@@ -109,7 +171,17 @@ export default function DashboardPage() {
       setRefreshing(false);
       setPaginationAction(null);
     }
-  }, [search, page]);
+  }, [
+    filters.category,
+    filters.source,
+    filters.dateMode,
+    filters.date,
+    filters.startDate,
+    filters.endDate,
+    debouncedMerchant,
+    hasInvalidDateRange,
+    page,
+  ]);
 
   const handlePageChange = (nextPage, direction) => {
     if (refreshing || nextPage < 1 || nextPage > pagination.totalPages) return;
@@ -631,7 +703,7 @@ export default function DashboardPage() {
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '1rem',
-            marginBottom: '1.25rem',
+            marginBottom: isFiltersOpen || hasActiveFilters ? '1rem' : '1.25rem',
           }}
         >
           <div>
@@ -643,29 +715,69 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          {/* Search Input */}
-          <div style={{ position: 'relative', width: '240px' }}>
-            <Search
-              size={15}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {hasActiveFilters && !isFiltersOpen && (
+              <button
+                type="button"
+                id="btn-clear-filters-collapsed"
+                onClick={handleResetFilters}
+                className="btn btn-secondary btn-sm"
+                style={{ gap: '0.3rem', color: 'var(--text-muted)' }}
+              >
+                <X size={13} />
+                <span>Clear</span>
+              </button>
+            )}
+            <button
+              type="button"
+              id="btn-toggle-filters"
+              onClick={() => setIsFiltersOpen((prev) => !prev)}
+              aria-expanded={isFiltersOpen}
+              aria-controls="transaction-filters-panel"
+              className="btn btn-secondary btn-sm"
               style={{
-                position: 'absolute',
-                left: '10px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--text-faint)',
+                gap: '0.45rem',
+                backgroundColor: isFiltersOpen || hasActiveFilters ? 'var(--sage-50)' : undefined,
+                borderColor: isFiltersOpen || hasActiveFilters ? 'var(--sage-300)' : undefined,
+                color: isFiltersOpen || hasActiveFilters ? 'var(--sage-700)' : undefined,
               }}
-            />
-            <input
-              type="text"
-              id="search-transactions"
-              placeholder="Filter by merchant..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="form-input"
-              style={{ paddingLeft: '32px', fontSize: '0.85rem' }}
-            />
+            >
+              <SlidersHorizontal size={14} />
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span
+                  className="badge badge-sage"
+                  style={{
+                    fontSize: '0.7rem',
+                    padding: '0.12rem 0.45rem',
+                    minWidth: '18px',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {activeFilterCount}
+                </span>
+              )}
+              <ChevronDown
+                size={14}
+                style={{
+                  transform: isFiltersOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
+              />
+            </button>
           </div>
         </div>
+
+        {/* Transaction Filters */}
+        <TransactionFilters
+          filters={filters}
+          onFilterChange={handleFilterChange}
+          onReset={handleResetFilters}
+          isOpen={isFiltersOpen}
+          totalCount={pagination.totalCount}
+          filteredTotalAmount={filteredTotalAmount}
+          currencySymbol={currency}
+        />
 
         {/* Transactions Table */}
         <div style={{ position: 'relative' }}>
@@ -711,15 +823,32 @@ export default function DashboardPage() {
                   <td colSpan="7" style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
                       <CreditCard size={32} color="var(--sage-300)" />
-                      <p style={{ fontWeight: 600 }}>No transactions found</p>
-                      <p style={{ fontSize: '0.8rem' }}>Add your first credit card expense to start tracking!</p>
-                      <button
-                        onClick={() => setIsAddModalOpen(true)}
-                        className="btn btn-primary btn-sm"
-                        style={{ marginTop: '0.5rem' }}
-                      >
-                        + Add Expense
-                      </button>
+                      <p style={{ fontWeight: 600 }}>
+                        {hasActiveFilters ? 'No matching transactions' : 'No transactions found'}
+                      </p>
+                      <p style={{ fontSize: '0.8rem' }}>
+                        {hasActiveFilters
+                          ? 'Try adjusting or clearing your active filters.'
+                          : 'Add your first credit card expense to start tracking!'}
+                      </p>
+                      {hasActiveFilters ? (
+                        <button
+                          type="button"
+                          onClick={handleResetFilters}
+                          className="btn btn-secondary btn-sm"
+                          style={{ marginTop: '0.5rem' }}
+                        >
+                          Clear Filters
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setIsAddModalOpen(true)}
+                          className="btn btn-primary btn-sm"
+                          style={{ marginTop: '0.5rem' }}
+                        >
+                          + Add Expense
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -765,6 +894,10 @@ export default function DashboardPage() {
                         ) : txn.source === 'email_sync' ? (
                           <span className="badge badge-slate" style={{ fontSize: '0.7rem' }}>
                             <Mail size={10} /> Email Sync
+                          </span>
+                        ) : txn.source === 'statement_import' ? (
+                          <span className="badge badge-lavender" style={{ fontSize: '0.7rem' }}>
+                            Statement Import
                           </span>
                         ) : (
                           <span className="badge badge-sage" style={{ fontSize: '0.7rem' }}>

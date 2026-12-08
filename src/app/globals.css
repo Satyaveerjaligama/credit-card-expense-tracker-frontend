@@ -806,3 +806,75 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
 }
 
+/* Transaction Filters */
+.transactions-filter-panel {
+  position: relative;
+  z-index: 30;
+  background-color: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.1rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  animation: fadeIn 0.18s ease forwards;
+}
+
+.transactions-filter-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.transactions-date-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.transactions-date-range-inputs {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.transactions-date-single-wrap {
+  max-width: 280px;
+}
+
+@media (max-width: 900px) {
+  .transactions-filter-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .transactions-filter-merchant {
+    grid-column: 1 / -1;
+  }
+
+  .transactions-date-row {
+    grid-template-columns: 1fr;
+  }
+
+  .transactions-date-single-wrap {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .transactions-filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .transactions-date-range-inputs {
+    grid-template-columns: 1fr;
+  }
+
+  .transactions-date-range-sep {
+    display: none;
+  }
+}
+
