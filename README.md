@@ -45,7 +45,7 @@ Credit cards typically grant high credit lines (e.g., ₹1,00,000+) while billin
   - **On-Demand UI Sync:** Click **Sync Emails** on the dashboard anytime to scan all unsynced emails for the active billing cycle via your deployed Apps Script Web App.
 - **In-App Tracking Guide (`Tracking Options`):** Modal summarizing SwipeSense's active tracking workflows (Gmail Apps Script sync, Bank SMS parser, and manual entry).
 - **Bulk Statement Import API:** Backend endpoint (`POST /swipesense/api/transactions/bulk-import`) for programmatic batch insertion (API-only; no file upload UI).
-- **Search, Refresh, Edit & Delete:** Search transactions by merchant, click **Refresh Data** to reload latest MongoDB totals and transactions, paginate results (`15` per page), edit existing entries, or delete with a confirmation modal.
+- **Collapsible Multi-Criteria Filtering, Refresh, Edit & Delete:** Expand the **Filters** panel in the Recent Transactions header to filter by **Merchant** (900 ms debounced search), **Category**, **Source** (`Manual`, `Bank SMS`, `Email Sync`), **Single Date**, or **Date Range** (`From` / `To`, timezone-aware). Active filters display removable chips, matching count, and filtered total even when collapsed. Click **Refresh Data** to reload latest MongoDB totals and transactions, paginate results (`15` per page), edit existing entries, or delete with a confirmation modal.
 
 ### 3. Analytics & Cycle-wise Spending History (`/history`)
 - **Cycle-Anchored Timeframe Selector:** Switch between **Last 3, 6, or 12 billing cycles** aligned to your configured `billingCycleDay` (e.g., `16th – 15th` when `billingCycleDay = 16`, or `1st – End of month` when `1`).
@@ -56,10 +56,12 @@ Credit cards typically grant high credit lines (e.g., ₹1,00,000+) while billin
 - Configure bank limit, personal limit, alert threshold slider (`50%`–`95%` in UI; `10%`–`100%` supported by API), billing cycle day (`1`–`28`), currency symbol (`₹`, `$`, `€`, `£`, `AED`), and card name.
 - **Live Limit Warning Preview:** Drag a simulation slider or click quick presets (`50% Safe`, `Approaching Alert`, `Exceeded Limit`) to preview dashboard warning banners and progress bars before saving.
 
-### 5. Security & Privacy
+### 5. Security, Privacy & Theming
 - **Field-Level AES-256-GCM Encryption:** Transaction notes, card last-4 digits, stored sync tokens, and Apps Script Web App URLs are encrypted using unique 16-byte random IVs and authentication tags (`iv:authTag:ciphertext`).
 - **Password & Session Security:** Passwords hashed with `bcryptjs` (12 salt rounds); sessions authenticated via signed JWTs (`Authorization: Bearer` header or `token` cookie).
 - **Zero-Credential Webhook Sync:** Automated Gmail sync uses a revocable, per-user `sws_...` sync token (`x-sync-token` header) stored as a SHA-256 hash (`syncTokenHash`) for O(1) verification—your account password is never exposed to scripts.
+- **Rate Limiting & HTTP Security Headers:** Sliding-window in-memory rate limiting (`src/lib/server/rateLimit.js`) across auth, webhook, SMS parsing, sync trigger, and API routes, paired with strict security headers and `no-store` API caching in `next.config.mjs`.
+- **Dark & Light Theme Persistence:** Defaults to a matte obsidian dark palette with a light pastel sage toggle in the navbar, persisted per authenticated user via `PUT /swipesense/api/auth/theme`.
 
 ---
 
@@ -121,6 +123,7 @@ frontend/
     │       │   ├── me/route.js           # GET current authenticated user profile
     │       │   ├── update-profile/route.js   # PUT update name, cardName, cardLast4
     │       │   ├── update-password/route.js  # PUT verify current password & update hash
+    │       │   ├── theme/route.js            # PUT persist user theme ('light' | 'dark')
     │       │   └── sync-token/route.js   # POST generate/rotate, PUT Apps Script URL, DELETE revoke
     │       ├── limits/
     │       │   ├── route.js              # PUT update limits, threshold, billing cycle, currency
@@ -140,13 +143,15 @@ frontend/
     │   ├── EditTransactionModal.js       # Modal to update existing transaction details
     │   ├── DeleteConfirmationModal.js    # Confirmation dialog before deleting a transaction
     │   ├── TrackingGuideModal.js         # Modal detailing active tracking methods (Gmail sync, SMS, manual)
+    │   ├── TransactionFilters.js         # Collapsible filter panel (merchant, category, source, single date/range)
     │   ├── CategorySelect.js             # Searchable custom category dropdown with icons
-    │   ├── CustomDropdown.js             # Accessible popover dropdown (currency, timeframe)
-    │   ├── DatePickerInput.js            # Custom styled date input component
-    │   ├── Navbar.js                     # Sticky responsive header, nav pills & mobile drawer
+    │   ├── CustomDropdown.js             # Accessible popover dropdown (currency, timeframe, filters)
+    │   ├── DatePickerInput.js            # Custom calendar date picker (full modal & compact clearable modes)
+    │   ├── Navbar.js                     # Sticky responsive header, theme toggle, nav pills & mobile drawer
     │   └── PageHeader.js                 # Consistent page header with icon, title & action slot
     ├── context/
-    │   └── AuthContext.js                # Auth state, localStorage persistence, route protection
+    │   ├── AuthContext.js                # Auth state, localStorage persistence, route protection
+    │   └── ThemeContext.js               # Dark/light theme state & DB sync for signed-in users
     └── lib/
         ├── api.js                        # Frontend fetch wrapper with Bearer token injection
         ├── formatters.js                 # Indian numbering system formatters (en-IN)
@@ -155,7 +160,9 @@ frontend/
             ├── billingCycle.js           # Billing cycle date range & merchant category inference
             ├── db.js                     # Cached Mongoose MongoDB connection singleton
             ├── emailParser.js            # Server-side bank alert email parser & sanitizer
+            ├── rateLimit.js              # In-memory sliding-window rate limiter policies
             ├── security.js               # AES-256-GCM encrypt/decrypt & card masking helpers
+            ├── validation.js             # Request validators, allowed enums & date filter boundaries
             └── models/
                 ├── User.js               # User schema (limits, encrypted fields, sync tokens)
                 └── Transaction.js        # Transaction schema (encrypted notes, externalId index)
@@ -362,18 +369,19 @@ All routes are served under the Next.js `basePath` (`/swipesense/api` by default
 
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
-| `GET` | `/api/health` | Public | Health check, environment, and encryption/auth status |
+| `GET` | `/api/health` | Public | Health check (`status`, `timestamp`, `service`) |
 | `POST` | `/api/auth/register` | Public | Register account, set initial limits & encrypted `cardLast4` |
 | `POST` | `/api/auth/login` | Public | Authenticate user and return JWT + profile |
 | `GET` | `/api/auth/me` | JWT | Fetch authenticated user profile & sync config status |
 | `PUT` | `/api/auth/update-profile` | JWT | Update `name`, `cardName`, `cardLast4` |
 | `PUT` | `/api/auth/update-password` | JWT | Verify current password and update password hash |
+| `PUT` | `/api/auth/theme` | JWT | Persist UI theme preference (`light` \| `dark`) |
 | `POST` | `/api/auth/sync-token` | JWT | Generate or rotate `sws_...` sync token (returned once) |
 | `PUT` | `/api/auth/sync-token` | JWT | Save or clear encrypted Google Apps Script Web App URL |
 | `DELETE` | `/api/auth/sync-token` | JWT | Revoke active sync token |
 | `GET` | `/api/limits/overview` | JWT | Current billing cycle spend, percentages, and alert status |
 | `PUT` | `/api/limits` | JWT | Update `cardLimit`, `personalLimit`, `alertThreshold`, `billingCycleDay`, `currencySymbol`, `cardName` |
-| `GET` | `/api/transactions` | JWT | List transactions (`?category=&search=&month=&page=&limit=&sort=`) |
+| `GET` | `/api/transactions` | JWT | List transactions (`?category=&source=&merchant=&date=&startDate=&endDate=&tzOffset=&page=&limit=&sort=`) |
 | `POST` | `/api/transactions` | JWT | Create transaction & return `warningAlert` if threshold crossed |
 | `PUT` | `/api/transactions/:id` | JWT | Update an existing transaction |
 | `DELETE` | `/api/transactions/:id` | JWT | Delete a transaction |
@@ -391,7 +399,7 @@ All routes are served under the Next.js `basePath` (`/swipesense/api` by default
 
 ### `User` (`src/lib/server/models/User.js`)
 - **Core fields:** `name`, `email` (unique, lowercase), `password` (`bcrypt` 12 rounds, `select: false`).
-- **Card & Budget fields:** `cardName`, `cardLimit` (default `100000`), `personalLimit` (default `10000`), `alertThreshold` (`10`–`100`, default `80`), `billingCycleDay` (`1`–`28`, default `1`), `currency` (`INR`), `currencySymbol` (`₹`).
+- **Card & Budget fields:** `cardName`, `cardLimit` (default `100000`), `personalLimit` (default `10000`), `alertThreshold` (`10`–`100`, default `80`), `billingCycleDay` (`1`–`28`, default `1`), `currency` (`INR`), `currencySymbol` (`₹`), `theme` (`light` \| `dark`, default `dark`).
 - **Encrypted / Sensitive fields:**
   - `cardLast4Encrypted` (AES-256-GCM; exposed via `cardLast4` and `maskedCardNumber` virtuals)
   - `syncTokenHash` (SHA-256 hash, `select: false`)
@@ -409,6 +417,6 @@ All routes are served under the Next.js `basePath` (`/swipesense/api` by default
 ## Design System & Conventions
 
 - **Base Path:** Configured in `next.config.mjs` as `basePath: '/swipesense'`. All UI routes live under `/swipesense/*` and API routes under `/swipesense/api/*`.
-- **Styling:** Built strictly with **Vanilla CSS & CSS Modules** in `src/app/globals.css` using a **Pastel Sage & Lavender** token palette (`--sage-*`, `--lavender-*`, `--amber-*`, `--rose-*`, `--slate-blue-*`). **Tailwind CSS is intentionally not used.**
-- **Custom Controls:** Native `<select>` elements are replaced with `CustomDropdown.js` and `CategorySelect.js` for consistent accessible popovers.
+- **Styling:** Built strictly with **Vanilla CSS & CSS Modules** in `src/app/globals.css` using a **Matte Obsidian (Dark Default) & Pastel Sage/Lavender (Light)** token palette (`--sage-*`, `--lavender-*`, `--amber-*`, `--rose-*`, `--slate-blue-*`). **Tailwind CSS is intentionally not used.**
+- **Custom Controls:** Native `<select>` and `<input type="date">` controls are replaced with `CustomDropdown.js`, `CategorySelect.js`, and `DatePickerInput.js` for consistent accessible popovers.
 - **Number Formatting:** Uses `formatIndianNumber()` (`en-IN` locale) with dynamic `currencySymbol` from user settings.
