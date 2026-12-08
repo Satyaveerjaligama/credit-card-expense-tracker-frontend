@@ -101,7 +101,7 @@ export default function DashboardPage() {
     const trimmed = filters.merchant.trim();
     const timer = setTimeout(() => {
       setDebouncedMerchant(trimmed);
-    }, trimmed ? 300 : 0);
+    }, trimmed ? 900 : 0);
     return () => clearTimeout(timer);
   }, [filters.merchant]);
 
