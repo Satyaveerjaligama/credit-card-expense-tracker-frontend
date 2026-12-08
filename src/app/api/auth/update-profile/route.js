@@ -22,14 +22,39 @@ export async function PUT(request) {
 
     const { name, cardName, cardLast4 } = body;
 
+    if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 60)) {
+      return NextResponse.json(
+        { success: false, message: 'Name must be between 1 and 60 characters.' },
+        { status: 400 }
+      );
+    }
+    if (
+      cardName !== undefined &&
+      (typeof cardName !== 'string' || !cardName.trim() || cardName.trim().length > 60)
+    ) {
+      return NextResponse.json(
+        { success: false, message: 'Card name must be between 1 and 60 characters.' },
+        { status: 400 }
+      );
+    }
+    if (cardLast4 !== undefined && cardLast4 !== '') {
+      const digits = String(cardLast4).replace(/\D/g, '');
+      if (digits.length !== 4) {
+        return NextResponse.json(
+          { success: false, message: 'Card last 4 digits must contain 4 numbers.' },
+          { status: 400 }
+        );
+      }
+    }
+
     const user = await User.findById(authUser._id);
     if (!user) {
       return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
     }
 
-    if (name) user.name = String(name).trim();
-    if (cardName) user.cardName = String(cardName).trim();
-    if (cardLast4) user.setCardLast4(cardLast4);
+    if (name !== undefined) user.name = name.trim();
+    if (cardName !== undefined) user.cardName = cardName.trim();
+    if (cardLast4 !== undefined && cardLast4 !== '') user.setCardLast4(cardLast4);
 
     await user.save();
 

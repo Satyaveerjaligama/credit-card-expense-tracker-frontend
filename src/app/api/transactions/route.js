@@ -7,6 +7,19 @@ import {
   handleApiError,
 } from '@/lib/server/auth';
 import { getBillingCycleRange, inferCategory } from '@/lib/server/billingCycle';
+import {
+  ALLOWED_CATEGORIES,
+  ALLOWED_PAYMENT_METHODS,
+  ALLOWED_TRANSACTION_SOURCES,
+  ALLOWED_TRANSACTION_SORTS,
+  MAX_MERCHANT_LENGTH,
+  MAX_NOTES_LENGTH,
+  MAX_SEARCH_LENGTH,
+  MAX_TRANSACTION_AMOUNT,
+  MONTH_REGEX,
+  isFiniteNumber,
+  isValidDateInput,
+} from '@/lib/server/validation';
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -23,24 +36,39 @@ export async function GET(request) {
     const month = searchParams.get('month');
     const page = searchParams.get('page') || '1';
     const limit = searchParams.get('limit') || '20';
-    const sort = searchParams.get('sort') || '-date';
+    const rawSort = searchParams.get('sort') || '-date';
+    const sort = ALLOWED_TRANSACTION_SORTS.includes(rawSort) ? rawSort : '-date';
 
     const query = { user: user._id };
 
     if (category && category !== 'All') {
+      if (!ALLOWED_CATEGORIES.includes(category)) {
+        return NextResponse.json(
+          { success: false, message: 'Invalid category filter' },
+          { status: 400 }
+        );
+      }
       query.category = category;
     }
 
     if (search && search.trim()) {
-      query.merchant = { $regex: escapeRegex(search.trim()), $options: 'i' };
+      const trimmedSearch = search.trim().slice(0, MAX_SEARCH_LENGTH);
+      query.merchant = { $regex: escapeRegex(trimmedSearch), $options: 'i' };
     }
 
     if (month && month.trim()) {
-      query.billingMonth = month.trim();
+      const trimmedMonth = month.trim();
+      if (!MONTH_REGEX.test(trimmedMonth)) {
+        return NextResponse.json(
+          { success: false, message: 'Month filter must be formatted as YYYY-MM' },
+          { status: 400 }
+        );
+      }
+      query.billingMonth = trimmedMonth;
     }
 
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.max(1, parseInt(limit, 10) || 20);
+    const pageNum = Math.min(10000, Math.max(1, parseInt(page, 10) || 1));
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
     const skip = (pageNum - 1) * limitNum;
 
     const [transactions, totalCount, totalAmountAgg] = await Promise.all([
@@ -88,30 +116,54 @@ export async function POST(request) {
 
     const errors = [];
     const numericAmount = Number(amount);
-    if (amount === undefined || amount === null || amount === '' || Number.isNaN(numericAmount) || numericAmount < 0.01) {
-      errors.push({ msg: 'Valid transaction amount is required', path: 'amount' });
+    if (!isFiniteNumber(amount) || numericAmount < 0.01 || numericAmount > MAX_TRANSACTION_AMOUNT) {
+      errors.push({
+        msg: `Valid transaction amount between 0.01 and ${MAX_TRANSACTION_AMOUNT} is required`,
+        path: 'amount',
+      });
     }
-    if (!merchant || typeof merchant !== 'string' || !merchant.trim()) {
-      errors.push({ msg: 'Merchant name is required', path: 'merchant' });
+    const trimmedMerchant = typeof merchant === 'string' ? merchant.trim() : '';
+    if (!trimmedMerchant || trimmedMerchant.length > MAX_MERCHANT_LENGTH) {
+      errors.push({
+        msg: `Merchant name is required (max ${MAX_MERCHANT_LENGTH} characters)`,
+        path: 'merchant',
+      });
     }
-    if (date !== undefined && date !== null && date !== '' && Number.isNaN(Date.parse(date))) {
+    if (category !== undefined && category !== '' && !ALLOWED_CATEGORIES.includes(category)) {
+      errors.push({ msg: 'Invalid transaction category', path: 'category' });
+    }
+    if (date !== undefined && date !== null && date !== '' && !isValidDateInput(date)) {
       errors.push({ msg: 'Valid date required', path: 'date' });
+    }
+    if (
+      paymentMethod !== undefined &&
+      paymentMethod !== '' &&
+      !ALLOWED_PAYMENT_METHODS.includes(paymentMethod)
+    ) {
+      errors.push({ msg: 'Invalid payment method', path: 'paymentMethod' });
+    }
+    if (notes !== undefined && notes !== null && (typeof notes !== 'string' || notes.length > MAX_NOTES_LENGTH)) {
+      errors.push({
+        msg: `Notes must be a string of at most ${MAX_NOTES_LENGTH} characters`,
+        path: 'notes',
+      });
     }
 
     if (errors.length > 0) {
       return NextResponse.json({ success: false, errors }, { status: 400 });
     }
 
-    const finalCategory = category || inferCategory(merchant);
+    const finalCategory = category || inferCategory(trimmedMerchant);
+    const finalSource = ALLOWED_TRANSACTION_SOURCES.includes(source) ? source : 'manual';
 
     const transaction = new Transaction({
       user: user._id,
       amount: numericAmount,
-      merchant: merchant.trim(),
+      merchant: trimmedMerchant,
       category: finalCategory,
       date: date ? new Date(date) : new Date(),
       paymentMethod: paymentMethod || 'Credit Card',
-      source: source || 'manual',
+      source: finalSource,
     });
 
     if (notes) {

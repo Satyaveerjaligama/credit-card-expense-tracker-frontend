@@ -7,15 +7,24 @@ import {
   parseJsonBody,
   handleApiError,
 } from '@/lib/server/auth';
-
-const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
-
-function isNumeric(val) {
-  return val !== '' && val !== null && val !== undefined && !Number.isNaN(Number(val));
-}
+import { RATE_LIMIT_POLICIES, enforceRateLimit } from '@/lib/server/rateLimit';
+import {
+  EMAIL_REGEX,
+  MAX_LIMIT_VALUE,
+  MAX_PASSWORD_LENGTH,
+  isFiniteNumber,
+} from '@/lib/server/validation';
 
 export async function POST(request) {
   try {
+    const rateLimitError = enforceRateLimit(
+      request,
+      RATE_LIMIT_POLICIES.authRegister,
+      null,
+      'Too many registration attempts. Please try again later.'
+    );
+    if (rateLimitError) return rateLimitError;
+
     const body = await parseJsonBody(request);
     if (!body) {
       return NextResponse.json(
@@ -36,24 +45,54 @@ export async function POST(request) {
     } = body;
 
     const errors = [];
-    if (!name || typeof name !== 'string' || !name.trim()) {
-      errors.push({ msg: 'Name is required', path: 'name' });
+    const trimmedName = typeof name === 'string' ? name.trim() : '';
+    if (!trimmedName || trimmedName.length > 60) {
+      errors.push({ msg: 'Name is required (max 60 characters)', path: 'name' });
     }
     const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-    if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) {
+    if (!normalizedEmail || normalizedEmail.length > 254 || !EMAIL_REGEX.test(normalizedEmail)) {
       errors.push({ msg: 'Valid email is required', path: 'email' });
     }
-    if (!password || typeof password !== 'string' || password.length < 8) {
-      errors.push({ msg: 'Password must be at least 8 characters long', path: 'password' });
+    if (
+      !password ||
+      typeof password !== 'string' ||
+      password.length < 8 ||
+      password.length > MAX_PASSWORD_LENGTH
+    ) {
+      errors.push({
+        msg: `Password must be between 8 and ${MAX_PASSWORD_LENGTH} characters long`,
+        path: 'password',
+      });
     }
-    if (cardLimit !== undefined && !isNumeric(cardLimit)) {
-      errors.push({ msg: 'Card limit must be a number', path: 'cardLimit' });
+    if (cardName !== undefined && (typeof cardName !== 'string' || cardName.trim().length > 60)) {
+      errors.push({ msg: 'Card name must be 60 characters or fewer', path: 'cardName' });
     }
-    if (personalLimit !== undefined && !isNumeric(personalLimit)) {
-      errors.push({ msg: 'Personal limit must be a number', path: 'personalLimit' });
+    if (cardLimit !== undefined) {
+      const val = Number(cardLimit);
+      if (!isFiniteNumber(cardLimit) || val < 0 || val > MAX_LIMIT_VALUE) {
+        errors.push({ msg: 'Card limit must be a valid non-negative number', path: 'cardLimit' });
+      }
     }
-    if (alertThreshold !== undefined && !isNumeric(alertThreshold)) {
-      errors.push({ msg: 'Alert threshold must be a number', path: 'alertThreshold' });
+    if (personalLimit !== undefined) {
+      const val = Number(personalLimit);
+      if (!isFiniteNumber(personalLimit) || val < 0 || val > MAX_LIMIT_VALUE) {
+        errors.push({
+          msg: 'Personal limit must be a valid non-negative number',
+          path: 'personalLimit',
+        });
+      }
+    }
+    if (alertThreshold !== undefined) {
+      const val = Number(alertThreshold);
+      if (!isFiniteNumber(alertThreshold) || val < 10 || val > 100) {
+        errors.push({ msg: 'Alert threshold must be between 10 and 100', path: 'alertThreshold' });
+      }
+    }
+    if (cardLast4 !== undefined && cardLast4 !== '') {
+      const digits = String(cardLast4).replace(/\D/g, '');
+      if (digits.length !== 4) {
+        errors.push({ msg: 'Card last 4 digits must contain 4 numbers', path: 'cardLast4' });
+      }
     }
 
     if (errors.length > 0) {
@@ -62,7 +101,7 @@ export async function POST(request) {
 
     await connectDB();
 
-    const existingUser = await User.findOne({ email: normalizedEmail });
+    const existingUser = await User.findOne({ email: normalizedEmail }).select('_id');
     if (existingUser) {
       return NextResponse.json(
         {
@@ -74,10 +113,10 @@ export async function POST(request) {
     }
 
     const user = new User({
-      name: name.trim(),
+      name: trimmedName,
       email: normalizedEmail,
       password,
-      cardName: cardName || 'Primary Credit Card',
+      cardName: cardName && cardName.trim() ? cardName.trim() : 'Primary Credit Card',
       cardLimit: cardLimit !== undefined ? Number(cardLimit) : 100000,
       personalLimit: personalLimit !== undefined ? Number(personalLimit) : 10000,
       alertThreshold: alertThreshold !== undefined ? Number(alertThreshold) : 80,

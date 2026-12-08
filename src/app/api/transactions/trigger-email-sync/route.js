@@ -1,19 +1,8 @@
 import { NextResponse } from 'next/server';
 import { authenticateRequest, handleApiError } from '@/lib/server/auth';
 import { decrypt } from '@/lib/server/security';
-
-function isValidAppsScriptUrl(value) {
-  try {
-    const parsed = new URL(value);
-    return (
-      parsed.protocol === 'https:' &&
-      parsed.hostname === 'script.google.com' &&
-      parsed.pathname.startsWith('/macros/s/')
-    );
-  } catch {
-    return false;
-  }
-}
+import { RATE_LIMIT_POLICIES } from '@/lib/server/rateLimit';
+import { isValidAppsScriptUrl } from '@/lib/server/validation';
 
 /**
  * POST /api/transactions/trigger-email-sync
@@ -22,7 +11,9 @@ function isValidAppsScriptUrl(value) {
  */
 export async function POST(request) {
   try {
-    const { user, errorResponse } = await authenticateRequest(request);
+    const { user, errorResponse } = await authenticateRequest(request, {
+      rateLimit: RATE_LIMIT_POLICIES.emailSyncTrigger,
+    });
     if (errorResponse) return errorResponse;
 
     if (!user.syncTokenEncrypted) {

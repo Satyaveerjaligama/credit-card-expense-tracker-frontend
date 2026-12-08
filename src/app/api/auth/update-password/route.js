@@ -6,10 +6,14 @@ import {
   parseJsonBody,
   handleApiError,
 } from '@/lib/server/auth';
+import { RATE_LIMIT_POLICIES } from '@/lib/server/rateLimit';
+import { MAX_PASSWORD_LENGTH } from '@/lib/server/validation';
 
 export async function PUT(request) {
   try {
-    const { user: authUser, errorResponse } = await authenticateRequest(request);
+    const { user: authUser, errorResponse } = await authenticateRequest(request, {
+      rateLimit: RATE_LIMIT_POLICIES.authPassword,
+    });
     if (errorResponse) return errorResponse;
 
     const body = await parseJsonBody(request);
@@ -23,11 +27,23 @@ export async function PUT(request) {
     const { currentPassword, newPassword } = body;
     const errors = [];
 
-    if (!currentPassword || typeof currentPassword !== 'string') {
+    if (
+      !currentPassword ||
+      typeof currentPassword !== 'string' ||
+      currentPassword.length > MAX_PASSWORD_LENGTH
+    ) {
       errors.push({ msg: 'Current password is required', path: 'currentPassword' });
     }
-    if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
-      errors.push({ msg: 'New password must be at least 8 characters long', path: 'newPassword' });
+    if (
+      !newPassword ||
+      typeof newPassword !== 'string' ||
+      newPassword.length < 8 ||
+      newPassword.length > MAX_PASSWORD_LENGTH
+    ) {
+      errors.push({
+        msg: `New password must be between 8 and ${MAX_PASSWORD_LENGTH} characters long`,
+        path: 'newPassword',
+      });
     }
 
     if (errors.length > 0) {

@@ -8,26 +8,17 @@ import {
   handleApiError,
 } from '@/lib/server/auth';
 import { encrypt } from '@/lib/server/security';
-
-function isValidAppsScriptUrl(value) {
-  try {
-    const parsed = new URL(value);
-    return (
-      parsed.protocol === 'https:' &&
-      parsed.hostname === 'script.google.com' &&
-      parsed.pathname.startsWith('/macros/s/')
-    );
-  } catch {
-    return false;
-  }
-}
+import { RATE_LIMIT_POLICIES } from '@/lib/server/rateLimit';
+import { isValidAppsScriptUrl } from '@/lib/server/validation';
 
 /**
  * Generate or rotate a per-user sync token for automated email/webhook syncing.
  */
 export async function POST(request) {
   try {
-    const { user: authUser, errorResponse } = await authenticateRequest(request);
+    const { user: authUser, errorResponse } = await authenticateRequest(request, {
+      rateLimit: RATE_LIMIT_POLICIES.syncToken,
+    });
     if (errorResponse) return errorResponse;
 
     const rawToken = `sws_${crypto.randomBytes(24).toString('hex')}`;
@@ -57,7 +48,9 @@ export async function POST(request) {
  */
 export async function PUT(request) {
   try {
-    const { user: authUser, errorResponse } = await authenticateRequest(request);
+    const { user: authUser, errorResponse } = await authenticateRequest(request, {
+      rateLimit: RATE_LIMIT_POLICIES.syncToken,
+    });
     if (errorResponse) return errorResponse;
 
     const body = await parseJsonBody(request);
@@ -102,7 +95,9 @@ export async function PUT(request) {
  */
 export async function DELETE(request) {
   try {
-    const { user: authUser, errorResponse } = await authenticateRequest(request);
+    const { user: authUser, errorResponse } = await authenticateRequest(request, {
+      rateLimit: RATE_LIMIT_POLICIES.syncToken,
+    });
     if (errorResponse) return errorResponse;
 
     await User.findByIdAndUpdate(authUser._id, {

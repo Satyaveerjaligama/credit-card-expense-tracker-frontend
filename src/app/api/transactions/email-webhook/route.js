@@ -8,6 +8,13 @@ import {
 } from '@/lib/server/auth';
 import { getBillingCycleRange, inferCategory } from '@/lib/server/billingCycle';
 import { parseBankEmail } from '@/lib/server/emailParser';
+import {
+  ALLOWED_CATEGORIES,
+  MAX_EMAIL_WEBHOOK_ITEMS,
+  MAX_TRANSACTION_AMOUNT,
+  isFiniteNumber,
+  isValidDateInput,
+} from '@/lib/server/validation';
 
 /**
  * Compute current billing cycle spend & threshold status for a user.
@@ -104,7 +111,7 @@ export async function POST(request) {
     const { user, errorResponse } = await authenticateSyncToken(request);
     if (errorResponse) return errorResponse;
 
-    const body = await parseJsonBody(request);
+    const body = await parseJsonBody(request, 1024 * 1024);
     if (!body) {
       return NextResponse.json(
         { success: false, message: 'Invalid JSON request body' },
@@ -113,6 +120,16 @@ export async function POST(request) {
     }
 
     const rawItems = Array.isArray(body.transactions) ? body.transactions : [body];
+
+    if (rawItems.length > MAX_EMAIL_WEBHOOK_ITEMS) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Email webhook batch size cannot exceed ${MAX_EMAIL_WEBHOOK_ITEMS} transactions.`,
+        },
+        { status: 400 }
+      );
+    }
 
     if (rawItems.length === 0) {
       const cycleSummary = await buildCycleSummary(user);
@@ -137,11 +154,12 @@ export async function POST(request) {
         continue;
       }
 
-      const externalId = item.messageId
+      const rawExternalId = item.messageId
         ? `gmail:${String(item.messageId).trim()}`
         : item.externalId
         ? String(item.externalId).trim()
         : undefined;
+      const externalId = rawExternalId ? rawExternalId.slice(0, 200) : undefined;
 
       // Deduplicate before parsing/inserting
       if (externalId) {
@@ -152,18 +170,21 @@ export async function POST(request) {
         }
       }
 
-      // Use pre-parsed fields if provided, or parse from raw email text/subject
+      // Use pre-parsed fields if provided, or parse from raw email text/subject (with bounded lengths)
       const parsedFromEmail =
         item.textBody || item.subject
           ? parseBankEmail({
-              subject: item.subject || '',
-              textBody: item.textBody || '',
+              subject: typeof item.subject === 'string' ? item.subject.slice(0, 500) : '',
+              textBody: typeof item.textBody === 'string' ? item.textBody.slice(0, 20000) : '',
               emailDate: item.emailDate || item.date,
             })
           : null;
 
       const numericAmount = Number(item.amount);
-      const hasExplicitAmount = !Number.isNaN(numericAmount) && numericAmount >= 0.01;
+      const hasExplicitAmount =
+        isFiniteNumber(item.amount) &&
+        numericAmount >= 0.01 &&
+        numericAmount <= MAX_TRANSACTION_AMOUNT;
 
       if (!hasExplicitAmount && parsedFromEmail?.skipped) {
         ignoredCount += 1;
@@ -175,7 +196,12 @@ export async function POST(request) {
       }
 
       const finalAmount = hasExplicitAmount ? numericAmount : parsedFromEmail?.amount;
-      if (!finalAmount || finalAmount < 0.01) {
+      if (
+        !finalAmount ||
+        !Number.isFinite(finalAmount) ||
+        finalAmount < 0.01 ||
+        finalAmount > MAX_TRANSACTION_AMOUNT
+      ) {
         ignoredCount += 1;
         ignoredReasons.push({
           messageId: item.messageId || null,
@@ -195,9 +221,13 @@ export async function POST(request) {
         null;
 
       const rawDate = item.date || parsedFromEmail?.date || item.emailDate;
-      const finalDate = rawDate && !Number.isNaN(Date.parse(rawDate)) ? new Date(rawDate) : new Date();
+      const finalDate = isValidDateInput(rawDate) ? new Date(rawDate) : new Date();
 
-      const finalCategory = item.category || parsedFromEmail?.category || inferCategory(finalMerchant);
+      const finalCategory = ALLOWED_CATEGORIES.includes(item.category)
+        ? item.category
+        : ALLOWED_CATEGORIES.includes(parsedFromEmail?.category)
+        ? parsedFromEmail.category
+        : inferCategory(finalMerchant);
 
       const noteParts = ['Synced via Gmail Apps Script'];
       if (finalCardLast4) noteParts.push(`Card ending ${finalCardLast4}`);

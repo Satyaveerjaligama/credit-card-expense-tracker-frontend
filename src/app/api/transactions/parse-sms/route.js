@@ -2,14 +2,19 @@ import { NextResponse } from 'next/server';
 import Transaction from '@/lib/server/models/Transaction';
 import {
   authenticateRequest,
+  formatTransactionResponse,
   parseJsonBody,
   handleApiError,
 } from '@/lib/server/auth';
 import { inferCategory } from '@/lib/server/billingCycle';
+import { RATE_LIMIT_POLICIES } from '@/lib/server/rateLimit';
+import { MAX_SMS_LENGTH, MAX_TRANSACTION_AMOUNT } from '@/lib/server/validation';
 
 export async function POST(request) {
   try {
-    const { user, errorResponse } = await authenticateRequest(request);
+    const { user, errorResponse } = await authenticateRequest(request, {
+      rateLimit: RATE_LIMIT_POLICIES.smsParse,
+    });
     if (errorResponse) return errorResponse;
 
     const body = await parseJsonBody(request);
@@ -22,11 +27,21 @@ export async function POST(request) {
 
     const { smsText, autoSave = false } = body;
 
-    if (!smsText || typeof smsText !== 'string') {
+    if (!smsText || typeof smsText !== 'string' || smsText.trim().length === 0) {
       return NextResponse.json(
         {
           success: false,
           message: 'Please provide valid SMS or notification text to parse.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (smsText.length > MAX_SMS_LENGTH) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `SMS text cannot exceed ${MAX_SMS_LENGTH} characters.`,
         },
         { status: 400 }
       );
@@ -77,7 +92,7 @@ export async function POST(request) {
       confidence: amount ? 'HIGH' : 'LOW',
     };
 
-    if (autoSave && amount) {
+    if (autoSave && amount && amount >= 0.01 && amount <= MAX_TRANSACTION_AMOUNT) {
       const newTxn = new Transaction({
         user: user._id,
         amount: parsedResult.amount,
@@ -92,7 +107,7 @@ export async function POST(request) {
       return NextResponse.json({
         success: true,
         message: 'Transaction successfully extracted from SMS and saved!',
-        data: newTxn,
+        data: formatTransactionResponse(newTxn),
         parsed: parsedResult,
       });
     }

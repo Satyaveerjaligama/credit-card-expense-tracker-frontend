@@ -1,15 +1,13 @@
 import { NextResponse } from 'next/server';
+import { RATE_LIMIT_POLICIES, enforceRateLimit } from '@/lib/server/rateLimit';
 
-export async function GET() {
+export async function GET(request) {
+  const rateLimitError = enforceRateLimit(request, RATE_LIMIT_POLICIES.health);
+  if (rateLimitError) return rateLimitError;
+
   return NextResponse.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
-    service: 'Credit Card Expense Tracker API',
-    version: '1.0.0',
-    environment: process.env.NODE_ENV || 'development',
-    security: {
-      fieldEncryption: 'AES-256-GCM',
-      auth: 'JWT & bcrypt-12',
-    },
+    service: 'SwipeSense API',
   });
 }

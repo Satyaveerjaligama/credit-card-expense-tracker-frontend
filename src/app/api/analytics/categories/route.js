@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import Transaction from '@/lib/server/models/Transaction';
 import { authenticateRequest, handleApiError } from '@/lib/server/auth';
 import { getRecentBillingCycles } from '@/lib/server/billingCycle';
+import { MONTH_REGEX, isValidDateInput } from '@/lib/server/validation';
 
 export async function GET(request) {
   try {
@@ -18,12 +19,22 @@ export async function GET(request) {
     let periodLabel = 'All Time';
 
     if (startDateParam && endDateParam) {
+      if (!isValidDateInput(startDateParam) || !isValidDateInput(endDateParam)) {
+        return NextResponse.json(
+          { success: false, message: 'Invalid date range parameters' },
+          { status: 400 }
+        );
+      }
       const start = new Date(startDateParam);
       const end = new Date(endDateParam);
-      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
-        match.date = { $gte: start, $lte: end };
-        periodLabel = 'Selected Cycle';
+      if (start > end) {
+        return NextResponse.json(
+          { success: false, message: 'startDate cannot be after endDate' },
+          { status: 400 }
+        );
       }
+      match.date = { $gte: start, $lte: end };
+      periodLabel = 'Selected Cycle';
     } else if (monthsParam) {
       const cyclesCount = Math.min(24, Math.max(1, parseInt(monthsParam, 10) || 6));
       const billingCycleDay = Math.min(28, Math.max(1, parseInt(user.billingCycleDay, 10) || 1));
@@ -34,8 +45,15 @@ export async function GET(request) {
       };
       periodLabel = `Last ${cyclesCount} Cycles`;
     } else if (month && month.trim()) {
-      match.billingMonth = month.trim();
-      periodLabel = month.trim();
+      const trimmedMonth = month.trim();
+      if (!MONTH_REGEX.test(trimmedMonth)) {
+        return NextResponse.json(
+          { success: false, message: 'Month must be formatted as YYYY-MM' },
+          { status: 400 }
+        );
+      }
+      match.billingMonth = trimmedMonth;
+      periodLabel = trimmedMonth;
     }
 
     const categoryStats = await Transaction.aggregate([

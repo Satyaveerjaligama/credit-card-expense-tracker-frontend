@@ -1,9 +1,19 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { connectDB } from './db';
 import User from './models/User';
 import { decrypt } from './security';
+import {
+  RATE_LIMIT_POLICIES,
+  checkRateLimit,
+  enforceRateLimit,
+  getClientIp,
+  isRateLimitBlocked,
+  rateLimitResponse,
+} from './rateLimit';
+import { isPlainObject } from './validation';
 
 function getJwtSecret() {
   const secret = process.env.JWT_SECRET;
@@ -18,6 +28,7 @@ function getJwtSecret() {
  */
 export function signToken(id) {
   return jwt.sign({ id: String(id) }, getJwtSecret(), {
+    algorithm: 'HS256',
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 }
@@ -79,19 +90,44 @@ export function formatTransactionResponse(t, includeCreatedAt = false) {
 
 /**
  * Authenticate an incoming NextRequest via Bearer token or `token` cookie.
- * Returns `{ user }` on success or `{ errorResponse }` on 401 failure.
+ * Enforces IP pre-auth rate limiting, failed-auth throttling, and per-user rate limiting.
+ * Returns `{ user }` on success or `{ errorResponse }` on 401/429 failure.
  */
-export async function authenticateRequest(request) {
+export async function authenticateRequest(request, options = {}) {
+  const preAuthLimitResponse = enforceRateLimit(request, RATE_LIMIT_POLICIES.preAuthIp);
+  if (preAuthLimitResponse) return { errorResponse: preAuthLimitResponse };
+
+  const ip = getClientIp(request);
+  const failedAuthKey = `${RATE_LIMIT_POLICIES.authFailedIp.policy}:ip:${ip}`;
+  const blockedFailedAuth = isRateLimitBlocked(failedAuthKey);
+  if (blockedFailedAuth && blockedFailedAuth.count >= RATE_LIMIT_POLICIES.authFailedIp.limit) {
+    return {
+      errorResponse: rateLimitResponse(
+        {
+          limit: RATE_LIMIT_POLICIES.authFailedIp.limit,
+          retryAfterSeconds: Math.max(1, Math.ceil((blockedFailedAuth.resetAt - Date.now()) / 1000)),
+          resetAt: blockedFailedAuth.resetAt,
+        },
+        'Too many failed authentication attempts. Please try again later.'
+      ),
+    };
+  }
+
   let token = null;
 
   const authHeader = request.headers.get('authorization');
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.split(' ')[1];
+    token = authHeader.slice(7).trim();
   } else if (request.cookies && typeof request.cookies.get === 'function') {
     token = request.cookies.get('token')?.value || null;
   }
 
-  if (!token) {
+  if (!token || token.length > 2048) {
+    checkRateLimit({
+      key: failedAuthKey,
+      limit: RATE_LIMIT_POLICIES.authFailedIp.limit,
+      windowMs: RATE_LIMIT_POLICIES.authFailedIp.windowMs,
+    });
     return {
       errorResponse: NextResponse.json(
         { success: false, message: 'Access denied. Please log in to continue.' },
@@ -100,9 +136,42 @@ export async function authenticateRequest(request) {
     };
   }
 
+  let decoded;
+  try {
+    decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
+  } catch {
+    const failedResult = checkRateLimit({
+      key: failedAuthKey,
+      limit: RATE_LIMIT_POLICIES.authFailedIp.limit,
+      windowMs: RATE_LIMIT_POLICIES.authFailedIp.windowMs,
+    });
+    if (!failedResult.allowed) {
+      return {
+        errorResponse: rateLimitResponse(
+          failedResult,
+          'Too many invalid authentication attempts. Please try again later.'
+        ),
+      };
+    }
+    return {
+      errorResponse: NextResponse.json(
+        { success: false, message: 'Invalid or expired session. Please log in again.' },
+        { status: 401 }
+      ),
+    };
+  }
+
+  if (!decoded?.id || !mongoose.Types.ObjectId.isValid(String(decoded.id))) {
+    return {
+      errorResponse: NextResponse.json(
+        { success: false, message: 'Invalid or expired session. Please log in again.' },
+        { status: 401 }
+      ),
+    };
+  }
+
   try {
     await connectDB();
-    const decoded = jwt.verify(token, getJwtSecret());
     const user = await User.findById(decoded.id).select(
       '-password +syncTokenEncrypted +appsScriptUrlEncrypted'
     );
@@ -116,13 +185,16 @@ export async function authenticateRequest(request) {
       };
     }
 
+    if (!options.skipRateLimit) {
+      const policy = options.rateLimit || RATE_LIMIT_POLICIES.apiStandard;
+      const userLimitResponse = enforceRateLimit(request, policy, `user:${user._id}`);
+      if (userLimitResponse) return { errorResponse: userLimitResponse };
+    }
+
     return { user };
-  } catch {
+  } catch (error) {
     return {
-      errorResponse: NextResponse.json(
-        { success: false, message: 'Invalid or expired session. Please log in again.' },
-        { status: 401 }
-      ),
+      errorResponse: handleApiError(error),
     };
   }
 }
@@ -136,15 +208,40 @@ export function hashSyncToken(rawToken) {
 
 /**
  * Authenticate an automated webhook request via `x-sync-token` header.
- * Returns `{ user }` on success or `{ errorResponse }` on 401 failure.
+ * Enforces IP rate limiting, token format checks, failed-token throttling, and user rate limiting.
+ * Returns `{ user }` on success or `{ errorResponse }` on 401/429 failure.
  */
 export async function authenticateSyncToken(request) {
+  const ipLimitResponse = enforceRateLimit(request, RATE_LIMIT_POLICIES.emailWebhookIp);
+  if (ipLimitResponse) return { errorResponse: ipLimitResponse };
+
+  const ip = getClientIp(request);
+  const failedKey = `${RATE_LIMIT_POLICIES.emailWebhookFailedIp.policy}:ip:${ip}`;
+  const blockedFailed = isRateLimitBlocked(failedKey);
+  if (blockedFailed && blockedFailed.count >= RATE_LIMIT_POLICIES.emailWebhookFailedIp.limit) {
+    return {
+      errorResponse: rateLimitResponse(
+        {
+          limit: RATE_LIMIT_POLICIES.emailWebhookFailedIp.limit,
+          retryAfterSeconds: Math.max(1, Math.ceil((blockedFailed.resetAt - Date.now()) / 1000)),
+          resetAt: blockedFailed.resetAt,
+        },
+        'Too many invalid sync token attempts. Please try again later.'
+      ),
+    };
+  }
+
   const token = request.headers.get('x-sync-token')?.trim();
 
-  if (!token) {
+  if (!token || token.length < 16 || token.length > 128) {
+    checkRateLimit({
+      key: failedKey,
+      limit: RATE_LIMIT_POLICIES.emailWebhookFailedIp.limit,
+      windowMs: RATE_LIMIT_POLICIES.emailWebhookFailedIp.windowMs,
+    });
     return {
       errorResponse: NextResponse.json(
-        { success: false, message: 'Missing x-sync-token header.' },
+        { success: false, message: 'Missing or invalid x-sync-token header.' },
         { status: 401 }
       ),
     };
@@ -156,6 +253,19 @@ export async function authenticateSyncToken(request) {
     const user = await User.findOne({ syncTokenHash: tokenHash }).select('-password');
 
     if (!user) {
+      const failedResult = checkRateLimit({
+        key: failedKey,
+        limit: RATE_LIMIT_POLICIES.emailWebhookFailedIp.limit,
+        windowMs: RATE_LIMIT_POLICIES.emailWebhookFailedIp.windowMs,
+      });
+      if (!failedResult.allowed) {
+        return {
+          errorResponse: rateLimitResponse(
+            failedResult,
+            'Too many invalid sync token attempts. Please try again later.'
+          ),
+        };
+      }
       return {
         errorResponse: NextResponse.json(
           { success: false, message: 'Invalid sync token.' },
@@ -163,6 +273,13 @@ export async function authenticateSyncToken(request) {
         ),
       };
     }
+
+    const userLimitResponse = enforceRateLimit(
+      request,
+      RATE_LIMIT_POLICIES.emailWebhookUser,
+      `user:${user._id}`
+    );
+    if (userLimitResponse) return { errorResponse: userLimitResponse };
 
     return { user };
   } catch (error) {
@@ -173,11 +290,25 @@ export async function authenticateSyncToken(request) {
 }
 
 /**
- * Safely parse JSON request body.
+ * Safely parse a JSON object request body with size bounds (default 256 KB).
  */
-export async function parseJsonBody(request) {
+export async function parseJsonBody(request, maxBytes = 262144) {
   try {
-    return await request.json();
+    const contentLengthHeader = request.headers.get('content-length');
+    if (contentLengthHeader) {
+      const contentLength = Number(contentLengthHeader);
+      if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+        return null;
+      }
+    }
+
+    const rawText = await request.text();
+    if (!rawText || Buffer.byteLength(rawText, 'utf8') > maxBytes) {
+      return null;
+    }
+
+    const parsed = JSON.parse(rawText);
+    return isPlainObject(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -185,12 +316,13 @@ export async function parseJsonBody(request) {
 
 /**
  * Centralized API error handler mirroring the original Express errorHandler.
+ * Redacts internal details for 500 errors so stack/DB info is never leaked to clients.
  */
 export function handleApiError(err) {
   console.error('Unhandled API Error:', err);
 
   let statusCode = 500;
-  let message = err?.message || 'Internal Server Error';
+  let message = 'Internal Server Error';
 
   if (err?.code === 11000) {
     statusCode = 400;
