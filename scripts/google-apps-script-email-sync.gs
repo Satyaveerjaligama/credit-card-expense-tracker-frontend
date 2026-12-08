@@ -169,6 +169,7 @@ function getPreviousDay8pm_(referenceDate) {
 function parseCardEmailLocally_(subject, body, emailDate) {
   var combined = (subject + '\n' + body)
     .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/(^|[\s(])\*+([^*\n]+?)\*+(?=[\s).,;:]|$)/g, '$1$2')
     .replace(/\r/g, '\n')
     .replace(/[ \t]+/g, ' ')
     .trim();
@@ -213,15 +214,12 @@ function parseCardEmailLocally_(subject, body, emailDate) {
   var cardLast4 = cardMatch ? cardMatch[1] : null;
 
   // 3. Merchant / Payee
-  var merchantMatch = withoutLimits.match(
-    /(?:at|to|towards|merchant(?:\s+name)?\s*:?|info\s*:?)\s+([A-Za-z0-9][A-Za-z0-9\s&'.*/_-]{1,45}?)(?=\s+(?:on|dated|date|ref|utr|avl|avail|available|for\s+any|if\s+not|not\s+you|via)\b|[.,\n]|$)/i
-  );
-  var merchant = merchantMatch ? merchantMatch[1].trim().replace(/\s{2,}/g, ' ') : 'Card Payment';
+  var merchant = extractMerchantLocally_(withoutLimits);
 
   // 4. Transaction Date & Time (fallback to email timestamp)
   var txnDate = emailDate;
   var dateTimeMatch = withoutLimits.match(
-    /\b(\d{1,2})[-/\s](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-/\s](\d{2,4})(?:[\s,at]+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?))?/i
+    /\b(\d{1,2})[-/\s](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-/\s,]+(\d{2,4})(?:[\s,at]+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?))?/i
   );
   if (dateTimeMatch) {
     var yr = dateTimeMatch[3].length === 2 ? '20' + dateTimeMatch[3] : dateTimeMatch[3];
@@ -240,6 +238,66 @@ function parseCardEmailLocally_(subject, body, emailDate) {
     cardLast4: cardLast4,
     dateIso: txnDate.toISOString(),
   };
+}
+
+function cleanMerchantCandidate_(raw) {
+  if (!raw) return '';
+  return raw
+    .replace(/^[\s*"'`_:-]+|[\s*"'`_:-]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function isValidMerchantCandidate_(candidate) {
+  if (!candidate || candidate.length < 2) return false;
+  if (!/[A-Za-z]{2,}/.test(candidate)) return false;
+  if (
+    /^(?:\d{1,2}:\d{2}|(?:inr|rs\.?|usd)\b|\$|₹|\d+(?:[.,]\d+)?$|inform|notify|advise|confirm|alert|remind|update|request|avail|availing|know|view|check|click|report|block|call|contact|learn|your|the|this|that|you|our|us|any|card|credit\s+card|debit\s+card|account|bank)\b/i.test(
+      candidate
+    )
+  ) {
+    return false;
+  }
+  if (/^(card|credit card|your card|account|merchant|payee|unknown)$/i.test(candidate)) {
+    return false;
+  }
+  return true;
+}
+
+function extractMerchantLocally_(text) {
+  var stopBefore =
+    '(?=\\s+(?:on|dated|date|ref|utr|avl|avail|available|for\\s+any|if\\s+not|not\\s+you|via|from|ending|card)\\b|[.,;\\n]|$)';
+  var patterns = [
+    new RegExp(
+      '\\b(?:merchant(?:\\s+name)?|payee|beneficiary|vendor)\\s*[:\\-]\\s*([^\\n.,;]{2,60}?)' + stopBefore,
+      'gi'
+    ),
+    new RegExp(
+      '\\b(?:towards|info\\s*[:\\-]?|vpa\\s*[:\\-]?)\\s+\\*?([A-Za-z0-9][A-Za-z0-9\\s&\'.*/_-]{1,50}?)' + stopBefore,
+      'gi'
+    ),
+    new RegExp(
+      '\\b(?:spent|used|charged|purchase|purchased|transaction|txn|debited|paid)\\s+(?:at|to)\\s+\\*?([A-Za-z0-9][A-Za-z0-9\\s&\'.*/_-]{1,50}?)' + stopBefore,
+      'gi'
+    ),
+    new RegExp(
+      '\\b(?:at|to)\\s+\\*?([A-Za-z0-9][A-Za-z0-9\\s&\'.*/_-]{1,50}?)' + stopBefore,
+      'gi'
+    ),
+  ];
+
+  for (var i = 0; i < patterns.length; i++) {
+    var re = patterns[i];
+    var m;
+    while ((m = re.exec(text)) !== null) {
+      var candidate = cleanMerchantCandidate_(m[1]);
+      if (isValidMerchantCandidate_(candidate)) {
+        return candidate.slice(0, 100);
+      }
+    }
+  }
+
+  return 'Card Payment';
 }
 
 /**

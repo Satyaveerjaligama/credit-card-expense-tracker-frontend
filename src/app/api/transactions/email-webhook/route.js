@@ -7,7 +7,11 @@ import {
   handleApiError,
 } from '@/lib/server/auth';
 import { getBillingCycleRange, inferCategory } from '@/lib/server/billingCycle';
-import { parseBankEmail } from '@/lib/server/emailParser';
+import {
+  cleanMerchantCandidate,
+  isValidMerchantCandidate,
+  parseBankEmail,
+} from '@/lib/server/emailParser';
 import {
   ALLOWED_CATEGORIES,
   MAX_EMAIL_WEBHOOK_ITEMS,
@@ -210,10 +214,20 @@ export async function POST(request) {
         continue;
       }
 
-      const finalMerchant =
-        (item.merchant && String(item.merchant).trim()) ||
-        parsedFromEmail?.merchant ||
-        'Card Payment';
+      const explicitMerchant = cleanMerchantCandidate(
+        typeof item.merchant === 'string' ? item.merchant : ''
+      );
+      const hasSpecificParsedMerchant =
+        parsedFromEmail &&
+        !parsedFromEmail.skipped &&
+        parsedFromEmail.merchant &&
+        parsedFromEmail.merchant !== 'Card Payment';
+
+      const finalMerchant = hasSpecificParsedMerchant
+        ? parsedFromEmail.merchant
+        : isValidMerchantCandidate(explicitMerchant)
+        ? explicitMerchant
+        : parsedFromEmail?.merchant || 'Card Payment';
 
       const finalCardLast4 =
         (item.cardLast4 && String(item.cardLast4).replace(/\D/g, '').slice(-4)) ||

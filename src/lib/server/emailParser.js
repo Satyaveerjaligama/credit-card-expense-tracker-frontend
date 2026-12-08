@@ -93,7 +93,7 @@ const MERCHANT_STOP_BEFORE =
 const INVALID_MERCHANT_PREFIX =
   /^(?:\d{1,2}:\d{2}|(?:inr|rs\.?|usd)\b|\$|₹|\d+(?:[.,]\d+)?$|inform|notify|advise|confirm|alert|remind|update|request|avail|availing|know|view|check|click|report|block|call|contact|learn|your|the|this|that|you|our|us|any|card|credit\s+card|debit\s+card|account|bank)\b/i;
 
-function cleanMerchantCandidate(raw) {
+export function cleanMerchantCandidate(raw) {
   if (!raw) return '';
   return raw
     .replace(/^[\s*"'`_:-]+|[\s*"'`_:-]+$/g, '')
@@ -101,7 +101,7 @@ function cleanMerchantCandidate(raw) {
     .trim();
 }
 
-function isValidMerchantCandidate(candidate) {
+export function isValidMerchantCandidate(candidate) {
   if (!candidate || candidate.length < 2) return false;
   if (!/[A-Za-z]{2,}/.test(candidate)) return false;
   if (INVALID_MERCHANT_PREFIX.test(candidate)) return false;
