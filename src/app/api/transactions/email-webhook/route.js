@@ -243,10 +243,6 @@ export async function POST(request) {
         ? parsedFromEmail.category
         : inferCategory(finalMerchant);
 
-      const noteParts = ['Synced via Gmail Apps Script'];
-      if (finalCardLast4) noteParts.push(`Card ending ${finalCardLast4}`);
-      if (item.subject) noteParts.push(String(item.subject).trim().slice(0, 80));
-
       const txn = new Transaction({
         user: user._id,
         amount: finalAmount,
@@ -257,7 +253,7 @@ export async function POST(request) {
         source: 'email_sync',
         ...(externalId ? { externalId } : {}),
       });
-      txn.setNotes(noteParts.join(' • '));
+      txn.setNotes('');
 
       try {
         await txn.save();
