@@ -182,7 +182,7 @@ export default function CustomDropdown({
         }}
         className="dropdown-trigger"
       >
-        <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, overflow: 'hidden' }}>
           {Icon && (
             <span
               style={{
@@ -191,6 +191,7 @@ export default function CustomDropdown({
                 justifyContent: 'center',
                 color: isOpen ? 'var(--sage-600)' : 'var(--sage-500)',
                 transition: 'color var(--transition-fast)',
+                flexShrink: 0,
               }}
             >
               <Icon size={15} strokeWidth={2.2} />
@@ -204,6 +205,8 @@ export default function CustomDropdown({
               letterSpacing: '-0.01em',
               lineHeight: 1.2,
               whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
             }}
           >
             {selectedOption?.label || 'Select'}

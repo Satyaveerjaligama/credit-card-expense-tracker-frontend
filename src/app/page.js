@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import NextLink from 'next/link';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+import { getBillingCycleFilterOptions } from '../lib/billingCycles';
 import AddTransactionModal from '../components/AddTransactionModal';
 import EditTransactionModal from '../components/EditTransactionModal';
 import TrackingGuideModal from '../components/TrackingGuideModal';
@@ -63,6 +64,7 @@ const INITIAL_FILTERS = {
   merchant: '',
   category: 'All',
   source: 'All',
+  cycle: 'All',
   dateMode: 'single',
   date: '',
   startDate: '',
@@ -124,6 +126,7 @@ export default function DashboardPage() {
     filters.merchant.trim() ||
       filters.category !== 'All' ||
       filters.source !== 'All' ||
+      (filters.cycle && filters.cycle !== 'All') ||
       filters.date ||
       filters.startDate ||
       filters.endDate
@@ -133,7 +136,14 @@ export default function DashboardPage() {
     (filters.merchant.trim() ? 1 : 0) +
     (filters.category !== 'All' ? 1 : 0) +
     (filters.source !== 'All' ? 1 : 0) +
+    (filters.cycle && filters.cycle !== 'All' ? 1 : 0) +
     (filters.date || filters.startDate || filters.endDate ? 1 : 0);
+
+  const billingCycleDay = overview?.billingCycleDay || user?.billingCycleDay || 1;
+  const cycleOptions = useMemo(
+    () => getBillingCycleFilterOptions(billingCycleDay, overview?.earliestTransactionDate || null),
+    [billingCycleDay, overview?.earliestTransactionDate]
+  );
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -146,6 +156,7 @@ export default function DashboardPage() {
             category: filters.category,
             source: filters.source,
             merchant: debouncedMerchant,
+            cycle: filters.cycle,
             date: filters.dateMode === 'single' ? filters.date : '',
             startDate: filters.dateMode === 'range' ? filters.startDate : '',
             endDate: filters.dateMode === 'range' ? filters.endDate : '',
@@ -174,6 +185,7 @@ export default function DashboardPage() {
   }, [
     filters.category,
     filters.source,
+    filters.cycle,
     filters.dateMode,
     filters.date,
     filters.startDate,
@@ -777,6 +789,8 @@ export default function DashboardPage() {
           totalCount={pagination.totalCount}
           filteredTotalAmount={filteredTotalAmount}
           currencySymbol={currency}
+          cycleOptions={cycleOptions}
+          billingCycleDay={billingCycleDay}
         />
 
         {/* Transactions Table */}

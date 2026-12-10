@@ -13,6 +13,7 @@ import {
   ALLOWED_TRANSACTION_FILTER_SOURCES,
   ALLOWED_TRANSACTION_SOURCES,
   ALLOWED_TRANSACTION_SORTS,
+  DATE_ONLY_REGEX,
   MAX_MERCHANT_LENGTH,
   MAX_NOTES_LENGTH,
   MAX_SEARCH_LENGTH,
@@ -35,6 +36,7 @@ export async function GET(request) {
     const category = searchParams.get('category');
     const source = searchParams.get('source');
     const merchant = searchParams.get('merchant');
+    const cycle = searchParams.get('cycle');
     const singleDate = searchParams.get('date');
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
@@ -83,9 +85,17 @@ export async function GET(request) {
       tzOffsetMinutes = parsedOffset;
     }
 
+    const hasCycle = Boolean(cycle && cycle.trim() && cycle.trim() !== 'All');
     const hasSingleDate = Boolean(singleDate && singleDate.trim());
     const hasStartDate = Boolean(startDate && startDate.trim());
     const hasEndDate = Boolean(endDate && endDate.trim());
+
+    if (hasCycle && (hasSingleDate || hasStartDate || hasEndDate)) {
+      return NextResponse.json(
+        { success: false, message: 'Cannot combine cycle filter with date or date range parameters' },
+        { status: 400 }
+      );
+    }
 
     if (hasSingleDate && (hasStartDate || hasEndDate)) {
       return NextResponse.json(
@@ -94,7 +104,29 @@ export async function GET(request) {
       );
     }
 
-    if (hasSingleDate) {
+    if (hasCycle) {
+      const parts = cycle.trim().split('_');
+      const [cycleStartStr, cycleEndStr] = parts;
+      if (
+        parts.length !== 2 ||
+        !DATE_ONLY_REGEX.test(cycleStartStr) ||
+        !DATE_ONLY_REGEX.test(cycleEndStr)
+      ) {
+        return NextResponse.json(
+          { success: false, message: 'Invalid cycle filter. Expected YYYY-MM-DD_YYYY-MM-DD' },
+          { status: 400 }
+        );
+      }
+      const parsedCycleStart = parseDateFilterBoundary(cycleStartStr, 'start', tzOffsetMinutes);
+      const parsedCycleEnd = parseDateFilterBoundary(cycleEndStr, 'end', tzOffsetMinutes);
+      if (!parsedCycleStart || !parsedCycleEnd || parsedCycleStart > parsedCycleEnd) {
+        return NextResponse.json(
+          { success: false, message: 'Invalid cycle date range' },
+          { status: 400 }
+        );
+      }
+      query.date = { $gte: parsedCycleStart, $lte: parsedCycleEnd };
+    } else if (hasSingleDate) {
       const dayStart = parseDateFilterBoundary(singleDate, 'start', tzOffsetMinutes);
       const dayEnd = parseDateFilterBoundary(singleDate, 'end', tzOffsetMinutes);
       if (!dayStart || !dayEnd) {

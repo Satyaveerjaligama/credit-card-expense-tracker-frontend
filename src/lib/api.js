@@ -119,13 +119,18 @@ export const api = {
     if (params.category && params.category !== 'All') query.append('category', params.category);
     if (params.source && params.source !== 'All') query.append('source', params.source);
     if (params.merchant && params.merchant.trim()) query.append('merchant', params.merchant.trim());
-    if (params.date) {
+    if (params.cycle && params.cycle !== 'All') {
+      query.append('cycle', params.cycle);
+    } else if (params.date) {
       query.append('date', params.date);
     } else {
       if (params.startDate) query.append('startDate', params.startDate);
       if (params.endDate) query.append('endDate', params.endDate);
     }
-    if ((params.date || params.startDate || params.endDate) && typeof window !== 'undefined') {
+    if (
+      ((params.cycle && params.cycle !== 'All') || params.date || params.startDate || params.endDate) &&
+      typeof window !== 'undefined'
+    ) {
       query.append('tzOffset', String(Math.round(new Date().getTimezoneOffset())));
     }
     if (params.page) query.append('page', params.page);

@@ -6,6 +6,7 @@ import {
   Tag,
   Layers,
   Calendar,
+  CalendarDays,
   CalendarRange,
   X,
   RotateCcw,
@@ -16,6 +17,7 @@ import CustomDropdown from './CustomDropdown';
 import DatePickerInput from './DatePickerInput';
 import { CATEGORIES } from './CategorySelect';
 import { formatIndianNumber } from '../lib/formatters';
+import { formatCycleKeyLabel } from '../lib/billingCycles';
 
 export const SOURCE_OPTIONS = [
   { value: 'All', label: 'All Sources' },
@@ -53,11 +55,14 @@ export default function TransactionFilters({
   totalCount = 0,
   filteredTotalAmount = 0,
   currencySymbol = '₹',
+  cycleOptions = [{ value: 'All', label: 'All Cycles' }],
+  billingCycleDay = 1,
 }) {
   const {
     merchant = '',
     category = 'All',
     source = 'All',
+    cycle = 'All',
     dateMode = 'single',
     date = '',
     startDate = '',
@@ -71,6 +76,7 @@ export default function TransactionFilters({
     merchant.trim() ||
       (category && category !== 'All') ||
       (source && source !== 'All') ||
+      (cycle && cycle !== 'All') ||
       date ||
       startDate ||
       endDate
@@ -80,11 +86,30 @@ export default function TransactionFilters({
     return null;
   }
 
+  const selectedCycleLabel =
+    cycle && cycle !== 'All'
+      ? cycleOptions.find((opt) => opt.value === cycle)?.label ||
+        formatCycleKeyLabel(cycle, billingCycleDay)
+      : '';
+
   const updateField = (patch) => {
     onFilterChange({
       ...filters,
       ...patch,
     });
+  };
+
+  const handleCycleChange = (nextCycle) => {
+    if (nextCycle && nextCycle !== 'All') {
+      updateField({
+        cycle: nextCycle,
+        date: '',
+        startDate: '',
+        endDate: '',
+      });
+    } else {
+      updateField({ cycle: 'All' });
+    }
   };
 
   const handleDateModeChange = (nextMode) => {
@@ -204,6 +229,20 @@ export default function TransactionFilters({
             onChange={(val) => updateField({ source: val })}
             options={SOURCE_OPTIONS}
             width="100%"
+            align="left"
+          />
+        </div>
+
+        {/* Billing Cycle Filter */}
+        <div>
+          <span style={fieldLabelStyle}>Billing Cycle</span>
+          <CustomDropdown
+            id="filter-cycle"
+            icon={CalendarDays}
+            value={cycle}
+            onChange={handleCycleChange}
+            options={cycleOptions}
+            width="100%"
             align="right"
           />
         </div>
@@ -285,7 +324,7 @@ export default function TransactionFilters({
                 id="filter-single-date"
                 label="Single Date"
                 value={date}
-                onChange={(val) => updateField({ date: val })}
+                onChange={(val) => updateField({ date: val, ...(val ? { cycle: 'All' } : {}) })}
                 compact
                 clearable
                 placeholder="Any date"
@@ -300,7 +339,9 @@ export default function TransactionFilters({
                   id="filter-start-date"
                   label="Start Date"
                   value={startDate}
-                  onChange={(val) => updateField({ startDate: val })}
+                  onChange={(val) =>
+                    updateField({ startDate: val, ...(val ? { cycle: 'All' } : {}) })
+                  }
                   compact
                   clearable
                   placeholder="From date"
@@ -322,7 +363,9 @@ export default function TransactionFilters({
                   id="filter-end-date"
                   label="End Date"
                   value={endDate}
-                  onChange={(val) => updateField({ endDate: val })}
+                  onChange={(val) =>
+                    updateField({ endDate: val, ...(val ? { cycle: 'All' } : {}) })
+                  }
                   compact
                   clearable
                   placeholder="To date"
@@ -422,6 +465,27 @@ export default function TransactionFilters({
                   type="button"
                   onClick={() => updateField({ source: 'All' })}
                   aria-label="Remove source filter"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'inherit',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    padding: 0,
+                  }}
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            )}
+
+            {cycle && cycle !== 'All' && (
+              <span className="badge badge-amber" style={{ gap: '0.35rem' }}>
+                Cycle: {selectedCycleLabel}
+                <button
+                  type="button"
+                  onClick={() => updateField({ cycle: 'All' })}
+                  aria-label="Remove billing cycle filter"
                   style={{
                     background: 'none',
                     border: 'none',

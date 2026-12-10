@@ -2,46 +2,11 @@ import { NextResponse } from 'next/server';
 import Transaction from '@/lib/server/models/Transaction';
 import { authenticateRequest, handleApiError } from '@/lib/server/auth';
 import {
+  buildCycleLabels,
+  formatCycleDateKey,
   getBillingCycleScheduleLabel,
   getRecentBillingCycles,
 } from '@/lib/server/billingCycle';
-
-const MONTH_NAMES = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
-function formatDateKey(date) {
-  const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-function buildCycleLabels(cycleStart, cycleEnd, billingCycleDay) {
-  const startMon = MONTH_NAMES[cycleStart.getMonth()];
-  const endMon = MONTH_NAMES[cycleEnd.getMonth()];
-  const startYr = cycleStart.getFullYear();
-  const endYr = cycleEnd.getFullYear();
-
-  if (billingCycleDay === 1) {
-    return {
-      label: `${startMon} ${String(startYr).slice(-2)}`,
-      fullLabel: `${startMon} ${startYr}`,
-    };
-  }
-
-  const startDay = String(cycleStart.getDate()).padStart(2, '0');
-  const endDay = String(cycleEnd.getDate()).padStart(2, '0');
-
-  const label = `${startMon}–${endMon}`;
-  const fullLabel =
-    startYr === endYr
-      ? `${startDay} ${startMon} – ${endDay} ${endMon} ${endYr}`
-      : `${startDay} ${startMon} ${startYr} – ${endDay} ${endMon} ${endYr}`;
-
-  return { label, fullLabel };
-}
 
 export async function GET(request) {
   try {
@@ -105,7 +70,7 @@ export async function GET(request) {
         cycle.cycleEnd,
         billingCycleDay
       );
-      const cycleKey = `${formatDateKey(cycle.cycleStart)}_${formatDateKey(cycle.cycleEnd)}`;
+      const cycleKey = `${formatCycleDateKey(cycle.cycleStart)}_${formatCycleDateKey(cycle.cycleEnd)}`;
 
       return {
         cycleKey,

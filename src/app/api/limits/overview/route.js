@@ -10,20 +10,23 @@ export async function GET(request) {
 
     const { cycleStart, cycleEnd } = getBillingCycleRange(user.billingCycleDay);
 
-    const currentExpenses = await Transaction.aggregate([
-      {
-        $match: {
-          user: user._id,
-          date: { $gte: cycleStart, $lte: cycleEnd },
+    const [currentExpenses, earliestTxn] = await Promise.all([
+      Transaction.aggregate([
+        {
+          $match: {
+            user: user._id,
+            date: { $gte: cycleStart, $lte: cycleEnd },
+          },
         },
-      },
-      {
-        $group: {
-          _id: null,
-          totalSpent: { $sum: '$amount' },
-          transactionCount: { $sum: 1 },
+        {
+          $group: {
+            _id: null,
+            totalSpent: { $sum: '$amount' },
+            transactionCount: { $sum: 1 },
+          },
         },
-      },
+      ]),
+      Transaction.findOne({ user: user._id }).sort({ date: 1 }).select('date').lean(),
     ]);
 
     const totalSpent = currentExpenses.length > 0 ? currentExpenses[0].totalSpent : 0;
@@ -73,6 +76,7 @@ export async function GET(request) {
         warningMessage,
         cycleStart,
         cycleEnd,
+        earliestTransactionDate: earliestTxn?.date ? new Date(earliestTxn.date).toISOString() : null,
         billingCycleDay: user.billingCycleDay,
         currencySymbol: user.currencySymbol,
         cardName: user.cardName,
