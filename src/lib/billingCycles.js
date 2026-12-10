@@ -13,6 +13,21 @@ const MONTH_NAMES = [
   'Dec',
 ];
 
+const FULL_MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 const MAX_CYCLE_FILTER_OPTIONS = 60;
 const MIN_CYCLE_FILTER_OPTIONS = 12;
 
@@ -231,6 +246,71 @@ export function getBillingCycleFilterOptions(
       value: cycleKey,
       label: fullLabel,
       ...(cycle.isCurrent ? { badge: 'Current' } : {}),
+    });
+  }
+
+  return options;
+}
+
+/**
+ * Format a monthKey ("YYYY-MM") into a human-readable label (e.g. "December 2026").
+ *
+ * @param {string} monthKey
+ * @returns {string}
+ */
+export function formatMonthKeyLabel(monthKey) {
+  if (!monthKey || monthKey === 'All') return 'All Months';
+  const parts = String(monthKey).split('-');
+  if (parts.length !== 2) return monthKey;
+
+  const year = Number(parts[0]);
+  const monthNum = Number(parts[1]);
+  if (!year || !monthNum || !FULL_MONTH_NAMES[monthNum - 1]) return monthKey;
+
+  return `${FULL_MONTH_NAMES[monthNum - 1]} ${year}`;
+}
+
+/**
+ * Build dropdown options for the dashboard month filter (All Months + newest to oldest).
+ *
+ * @param {string|Date|null} [earliestTransactionDate]
+ * @param {Date} [referenceDate]
+ * @returns {Array<{ value: string, label: string, badge?: string }>}
+ */
+export function getMonthFilterOptions(
+  earliestTransactionDate = null,
+  referenceDate = new Date()
+) {
+  const now = new Date(referenceDate);
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth();
+  let monthCount = MIN_CYCLE_FILTER_OPTIONS;
+
+  if (earliestTransactionDate) {
+    const parsedEarliest = new Date(earliestTransactionDate);
+    if (!Number.isNaN(parsedEarliest.getTime())) {
+      const monthsDiff =
+        (currentYear - parsedEarliest.getFullYear()) * 12 +
+        (currentMonth - parsedEarliest.getMonth());
+      if (monthsDiff >= 0) {
+        monthCount = Math.min(
+          MAX_CYCLE_FILTER_OPTIONS,
+          Math.max(MIN_CYCLE_FILTER_OPTIONS, monthsDiff + 1)
+        );
+      }
+    }
+  }
+
+  const options = [{ value: 'All', label: 'All Months' }];
+  for (let i = 0; i < monthCount; i++) {
+    const d = new Date(currentYear, currentMonth - i, 1);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const monthKey = `${yyyy}-${mm}`;
+    options.push({
+      value: monthKey,
+      label: `${FULL_MONTH_NAMES[d.getMonth()]} ${yyyy}`,
+      ...(i === 0 ? { badge: 'Current' } : {}),
     });
   }
 

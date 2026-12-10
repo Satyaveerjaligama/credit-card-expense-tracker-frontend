@@ -121,6 +121,8 @@ export const api = {
     if (params.merchant && params.merchant.trim()) query.append('merchant', params.merchant.trim());
     if (params.cycle && params.cycle !== 'All') {
       query.append('cycle', params.cycle);
+    } else if (params.month && params.month !== 'All') {
+      query.append('month', params.month);
     } else if (params.date) {
       query.append('date', params.date);
     } else {
@@ -128,7 +130,11 @@ export const api = {
       if (params.endDate) query.append('endDate', params.endDate);
     }
     if (
-      ((params.cycle && params.cycle !== 'All') || params.date || params.startDate || params.endDate) &&
+      ((params.cycle && params.cycle !== 'All') ||
+        (params.month && params.month !== 'All') ||
+        params.date ||
+        params.startDate ||
+        params.endDate) &&
       typeof window !== 'undefined'
     ) {
       query.append('tzOffset', String(Math.round(new Date().getTimezoneOffset())));

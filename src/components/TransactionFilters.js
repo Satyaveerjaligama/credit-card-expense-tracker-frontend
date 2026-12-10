@@ -17,7 +17,7 @@ import CustomDropdown from './CustomDropdown';
 import DatePickerInput from './DatePickerInput';
 import { CATEGORIES } from './CategorySelect';
 import { formatIndianNumber } from '../lib/formatters';
-import { formatCycleKeyLabel } from '../lib/billingCycles';
+import { formatCycleKeyLabel, formatMonthKeyLabel } from '../lib/billingCycles';
 
 export const SOURCE_OPTIONS = [
   { value: 'All', label: 'All Sources' },
@@ -56,6 +56,7 @@ export default function TransactionFilters({
   filteredTotalAmount = 0,
   currencySymbol = '₹',
   cycleOptions = [{ value: 'All', label: 'All Cycles' }],
+  monthOptions = [{ value: 'All', label: 'All Months' }],
   billingCycleDay = 1,
 }) {
   const {
@@ -63,6 +64,7 @@ export default function TransactionFilters({
     category = 'All',
     source = 'All',
     cycle = 'All',
+    month = 'All',
     dateMode = 'single',
     date = '',
     startDate = '',
@@ -77,6 +79,7 @@ export default function TransactionFilters({
       (category && category !== 'All') ||
       (source && source !== 'All') ||
       (cycle && cycle !== 'All') ||
+      (month && month !== 'All') ||
       date ||
       startDate ||
       endDate
@@ -92,6 +95,11 @@ export default function TransactionFilters({
         formatCycleKeyLabel(cycle, billingCycleDay)
       : '';
 
+  const selectedMonthLabel =
+    month && month !== 'All'
+      ? monthOptions.find((opt) => opt.value === month)?.label || formatMonthKeyLabel(month)
+      : '';
+
   const updateField = (patch) => {
     onFilterChange({
       ...filters,
@@ -103,12 +111,27 @@ export default function TransactionFilters({
     if (nextCycle && nextCycle !== 'All') {
       updateField({
         cycle: nextCycle,
+        month: 'All',
         date: '',
         startDate: '',
         endDate: '',
       });
     } else {
       updateField({ cycle: 'All' });
+    }
+  };
+
+  const handleMonthChange = (nextMonth) => {
+    if (nextMonth && nextMonth !== 'All') {
+      updateField({
+        month: nextMonth,
+        cycle: 'All',
+        date: '',
+        startDate: '',
+        endDate: '',
+      });
+    } else {
+      updateField({ month: 'All' });
     }
   };
 
@@ -229,11 +252,13 @@ export default function TransactionFilters({
             onChange={(val) => updateField({ source: val })}
             options={SOURCE_OPTIONS}
             width="100%"
-            align="left"
+            align="right"
           />
         </div>
+      </div>
 
-        {/* Billing Cycle Filter */}
+      {/* Second Row: Billing Cycle & Month Filters */}
+      <div className="transactions-period-grid">
         <div>
           <span style={fieldLabelStyle}>Billing Cycle</span>
           <CustomDropdown
@@ -242,6 +267,19 @@ export default function TransactionFilters({
             value={cycle}
             onChange={handleCycleChange}
             options={cycleOptions}
+            width="100%"
+            align="left"
+          />
+        </div>
+
+        <div>
+          <span style={fieldLabelStyle}>Month</span>
+          <CustomDropdown
+            id="filter-month"
+            icon={Calendar}
+            value={month}
+            onChange={handleMonthChange}
+            options={monthOptions}
             width="100%"
             align="right"
           />
@@ -324,7 +362,9 @@ export default function TransactionFilters({
                 id="filter-single-date"
                 label="Single Date"
                 value={date}
-                onChange={(val) => updateField({ date: val, ...(val ? { cycle: 'All' } : {}) })}
+                onChange={(val) =>
+                  updateField({ date: val, ...(val ? { cycle: 'All', month: 'All' } : {}) })
+                }
                 compact
                 clearable
                 placeholder="Any date"
@@ -340,7 +380,10 @@ export default function TransactionFilters({
                   label="Start Date"
                   value={startDate}
                   onChange={(val) =>
-                    updateField({ startDate: val, ...(val ? { cycle: 'All' } : {}) })
+                    updateField({
+                      startDate: val,
+                      ...(val ? { cycle: 'All', month: 'All' } : {}),
+                    })
                   }
                   compact
                   clearable
@@ -364,7 +407,10 @@ export default function TransactionFilters({
                   label="End Date"
                   value={endDate}
                   onChange={(val) =>
-                    updateField({ endDate: val, ...(val ? { cycle: 'All' } : {}) })
+                    updateField({
+                      endDate: val,
+                      ...(val ? { cycle: 'All', month: 'All' } : {}),
+                    })
                   }
                   compact
                   clearable
@@ -486,6 +532,27 @@ export default function TransactionFilters({
                   type="button"
                   onClick={() => updateField({ cycle: 'All' })}
                   aria-label="Remove billing cycle filter"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'inherit',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    padding: 0,
+                  }}
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            )}
+
+            {month && month !== 'All' && (
+              <span className="badge badge-amber" style={{ gap: '0.35rem' }}>
+                Month: {selectedMonthLabel}
+                <button
+                  type="button"
+                  onClick={() => updateField({ month: 'All' })}
+                  aria-label="Remove month filter"
                   style={{
                     background: 'none',
                     border: 'none',

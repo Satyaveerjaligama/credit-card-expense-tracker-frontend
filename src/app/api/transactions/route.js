@@ -18,6 +18,7 @@ import {
   MAX_NOTES_LENGTH,
   MAX_SEARCH_LENGTH,
   MAX_TRANSACTION_AMOUNT,
+  MONTH_REGEX,
   isFiniteNumber,
   isValidDateInput,
   parseDateFilterBoundary,
@@ -37,6 +38,7 @@ export async function GET(request) {
     const source = searchParams.get('source');
     const merchant = searchParams.get('merchant');
     const cycle = searchParams.get('cycle');
+    const month = searchParams.get('month');
     const singleDate = searchParams.get('date');
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
@@ -86,20 +88,24 @@ export async function GET(request) {
     }
 
     const hasCycle = Boolean(cycle && cycle.trim() && cycle.trim() !== 'All');
+    const hasMonth = Boolean(month && month.trim() && month.trim() !== 'All');
     const hasSingleDate = Boolean(singleDate && singleDate.trim());
     const hasStartDate = Boolean(startDate && startDate.trim());
     const hasEndDate = Boolean(endDate && endDate.trim());
 
-    if (hasCycle && (hasSingleDate || hasStartDate || hasEndDate)) {
-      return NextResponse.json(
-        { success: false, message: 'Cannot combine cycle filter with date or date range parameters' },
-        { status: 400 }
-      );
-    }
+    const activePeriodFilters = [
+      hasCycle,
+      hasMonth,
+      hasSingleDate,
+      hasStartDate || hasEndDate,
+    ].filter(Boolean).length;
 
-    if (hasSingleDate && (hasStartDate || hasEndDate)) {
+    if (activePeriodFilters > 1) {
       return NextResponse.json(
-        { success: false, message: 'Cannot combine single date filter with date range parameters' },
+        {
+          success: false,
+          message: 'Cannot combine cycle, month, single date, or date range filters',
+        },
         { status: 400 }
       );
     }
@@ -126,6 +132,29 @@ export async function GET(request) {
         );
       }
       query.date = { $gte: parsedCycleStart, $lte: parsedCycleEnd };
+    } else if (hasMonth) {
+      const trimmedMonth = month.trim();
+      if (!MONTH_REGEX.test(trimmedMonth)) {
+        return NextResponse.json(
+          { success: false, message: 'Invalid month filter. Expected YYYY-MM' },
+          { status: 400 }
+        );
+      }
+      const [yearStr, monthStr] = trimmedMonth.split('-');
+      const lastDay = new Date(Date.UTC(Number(yearStr), Number(monthStr), 0)).getUTCDate();
+      const monthStart = parseDateFilterBoundary(`${yearStr}-${monthStr}-01`, 'start', tzOffsetMinutes);
+      const monthEnd = parseDateFilterBoundary(
+        `${yearStr}-${monthStr}-${String(lastDay).padStart(2, '0')}`,
+        'end',
+        tzOffsetMinutes
+      );
+      if (!monthStart || !monthEnd) {
+        return NextResponse.json(
+          { success: false, message: 'Invalid month filter. Expected YYYY-MM between 2000 and 2100' },
+          { status: 400 }
+        );
+      }
+      query.date = { $gte: monthStart, $lte: monthEnd };
     } else if (hasSingleDate) {
       const dayStart = parseDateFilterBoundary(singleDate, 'start', tzOffsetMinutes);
       const dayEnd = parseDateFilterBoundary(singleDate, 'end', tzOffsetMinutes);
