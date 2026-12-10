@@ -50,6 +50,7 @@ export const MAX_MERCHANT_LENGTH = 100;
 export const MAX_SEARCH_LENGTH = 100;
 export const MAX_SMS_LENGTH = 2000;
 export const MAX_BULK_IMPORT_ITEMS = 200;
+export const MAX_BULK_DELETE_ITEMS = 100;
 export const MAX_EMAIL_WEBHOOK_ITEMS = 100;
 
 export function isPlainObject(value) {

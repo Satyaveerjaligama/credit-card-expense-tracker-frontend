@@ -16,13 +16,14 @@ import { formatIndianNumber } from '../lib/formatters';
 
 /**
  * DeleteConfirmationModal component
- * A sleek, high-visibility confirmation dialog shown when deleting a credit card transaction.
+ * A sleek, high-visibility confirmation dialog shown when deleting one or multiple credit card transactions.
  *
  * @param {Object} props
  * @param {boolean} props.isOpen - Whether the modal is currently visible
  * @param {Function} props.onClose - Callback when modal is closed/cancelled
  * @param {Function} props.onConfirm - Callback when user confirms deletion
- * @param {Object} [props.transaction] - The transaction object being deleted
+ * @param {Object} [props.transaction] - Single transaction object being deleted
+ * @param {Array<Object>} [props.transactions] - Multiple transactions being deleted
  * @param {boolean} [props.loading] - Whether the delete request is currently processing
  * @param {string} [props.currencySymbol] - Currency symbol for display (default: ₹)
  */
@@ -31,6 +32,7 @@ export default function DeleteConfirmationModal({
   onClose,
   onConfirm,
   transaction,
+  transactions = [],
   loading = false,
   currencySymbol = '₹',
 }) {
@@ -48,15 +50,29 @@ export default function DeleteConfirmationModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, loading, onClose]);
 
-  if (!isOpen || !transaction) return null;
+  const items =
+    Array.isArray(transactions) && transactions.length > 0
+      ? transactions
+      : transaction
+      ? [transaction]
+      : [];
 
-  const formattedDate = transaction.date
-    ? new Date(transaction.date).toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
-    : 'Unknown Date';
+  if (!isOpen || items.length === 0) return null;
+
+  const isBulk = items.length > 1;
+  const primaryItem = items[0];
+  const totalAmount = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+
+  const formatItemDate = (dateValue) =>
+    dateValue
+      ? new Date(dateValue).toLocaleDateString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        })
+      : 'Unknown Date';
+
+  const formattedDate = formatItemDate(primaryItem.date);
 
   return (
     <div
@@ -129,11 +145,15 @@ export default function DeleteConfirmationModal({
                 fontSize: '1.15rem',
                 fontWeight: 700,
                 color: 'var(--text-main)',
-                // marginBottom: '0.25rem',
               }}
             >
-              Delete Transaction?
+              {isBulk ? `Delete ${items.length} Transactions?` : 'Delete Transaction?'}
             </h3>
+            {isBulk && (
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                This action cannot be undone.
+              </p>
+            )}
           </div>
         </div>
 
@@ -150,102 +170,190 @@ export default function DeleteConfirmationModal({
             gap: '0.65rem',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              borderBottom: '1px solid var(--border-light)',
-              paddingBottom: '0.65rem',
-            }}
-          >
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)' }}>
-                {transaction.merchant || 'Unknown Merchant'}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
-                <span
-                  style={{
-                    fontSize: '0.72rem',
-                    color: 'var(--text-muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                  }}
-                >
-                  <Calendar size={12} />
-                  {formattedDate}
-                </span>
-                {transaction.category && (
-                  <span
-                    className="badge badge-sage"
-                    style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem' }}
-                  >
-                    {transaction.category}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Amount */}
-            <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+          {isBulk ? (
+            <>
               <div
                 style={{
-                  fontSize: '1.15rem',
-                  fontWeight: 800,
-                  color: 'var(--rose-600)',
-                  fontFamily: 'var(--font-sans)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  borderBottom: '1px solid var(--border-light)',
+                  paddingBottom: '0.65rem',
                 }}
               >
-                -{currencySymbol}
-                {formatIndianNumber(transaction.amount)}
+                <span className="badge badge-rose" style={{ fontSize: '0.75rem' }}>
+                  {items.length} expenses selected
+                </span>
+                <div
+                  style={{
+                    fontSize: '1.15rem',
+                    fontWeight: 800,
+                    color: 'var(--rose-600)',
+                    fontFamily: 'var(--font-sans)',
+                  }}
+                >
+                  -{currencySymbol}
+                  {formatIndianNumber(totalAmount)}
+                </div>
               </div>
-              {transaction.source === 'sms_sync' ? (
-                <span
-                  className="badge badge-amber"
-                  style={{ fontSize: '0.68rem', padding: '0.12rem 0.45rem', marginTop: '0.2rem' }}
-                >
-                  <MessageSquare size={10} /> Bank SMS
-                </span>
-              ) : (
-                <span
-                  className="badge badge-sage"
-                  style={{ fontSize: '0.68rem', padding: '0.12rem 0.45rem', marginTop: '0.2rem' }}
-                >
-                  {transaction.source === 'manual' || !transaction.source
-                    ? 'Manual'
-                    : transaction.source.replace(/_/g, ' ')}
-                </span>
-              )}
-            </div>
-          </div>
 
-          {/* Notes (if any) */}
-          {transaction.notes && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                fontSize: '0.75rem',
-                color: 'var(--text-muted)',
-                backgroundColor: 'var(--bg-card)',
-                padding: '0.4rem 0.6rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-light)',
-              }}
-            >
-              <Lock size={12} color="var(--sage-500)" style={{ flexShrink: 0 }} />
-              <span
+              <div
                 style={{
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
+                  maxHeight: '190px',
+                  overflowY: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.45rem',
+                  paddingRight: '0.2rem',
                 }}
               >
-                {transaction.notes}
-              </span>
-            </div>
+                {items.map((item) => (
+                  <div
+                    key={item._id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.75rem',
+                      padding: '0.45rem 0.65rem',
+                      borderRadius: 'var(--radius-sm)',
+                      backgroundColor: 'var(--bg-card)',
+                      border: '1px solid var(--border-light)',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          fontSize: '0.84rem',
+                          color: 'var(--text-main)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {item.merchant || 'Unknown Merchant'}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        {formatItemDate(item.date)}
+                        {item.category ? ` • ${item.category}` : ''}
+                      </div>
+                    </div>
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        fontSize: '0.85rem',
+                        color: 'var(--rose-600)',
+                        flexShrink: 0,
+                      }}
+                    >
+                      -{currencySymbol}
+                      {formatIndianNumber(item.amount)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  borderBottom: '1px solid var(--border-light)',
+                  paddingBottom: '0.65rem',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)' }}>
+                    {primaryItem.merchant || 'Unknown Merchant'}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
+                    <span
+                      style={{
+                        fontSize: '0.72rem',
+                        color: 'var(--text-muted)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                      }}
+                    >
+                      <Calendar size={12} />
+                      {formattedDate}
+                    </span>
+                    {primaryItem.category && (
+                      <span
+                        className="badge badge-sage"
+                        style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem' }}
+                      >
+                        {primaryItem.category}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Amount */}
+                <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                  <div
+                    style={{
+                      fontSize: '1.15rem',
+                      fontWeight: 800,
+                      color: 'var(--rose-600)',
+                      fontFamily: 'var(--font-sans)',
+                    }}
+                  >
+                    -{currencySymbol}
+                    {formatIndianNumber(primaryItem.amount)}
+                  </div>
+                  {primaryItem.source === 'sms_sync' ? (
+                    <span
+                      className="badge badge-amber"
+                      style={{ fontSize: '0.68rem', padding: '0.12rem 0.45rem', marginTop: '0.2rem' }}
+                    >
+                      <MessageSquare size={10} /> Bank SMS
+                    </span>
+                  ) : (
+                    <span
+                      className="badge badge-sage"
+                      style={{ fontSize: '0.68rem', padding: '0.12rem 0.45rem', marginTop: '0.2rem' }}
+                    >
+                      {primaryItem.source === 'manual' || !primaryItem.source
+                        ? 'Manual'
+                        : primaryItem.source.replace(/_/g, ' ')}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Notes (if any) */}
+              {primaryItem.notes && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    fontSize: '0.75rem',
+                    color: 'var(--text-muted)',
+                    backgroundColor: 'var(--bg-card)',
+                    padding: '0.4rem 0.6rem',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-light)',
+                  }}
+                >
+                  <Lock size={12} color="var(--sage-500)" style={{ flexShrink: 0 }} />
+                  <span
+                    style={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {primaryItem.notes}
+                  </span>
+                </div>
+              )}
+            </>
           )}
 
           {/* Limit Impact Notice */}
@@ -264,7 +372,12 @@ export default function DeleteConfirmationModal({
           >
             <CreditCard size={13} style={{ flexShrink: 0 }} />
             <span>
-              Deleting this expense will restore <strong>{currencySymbol}{formatIndianNumber(transaction.amount)}</strong> to your available limit.
+              Deleting {isBulk ? `these ${items.length} expenses` : 'this expense'} will restore{' '}
+              <strong>
+                {currencySymbol}
+                {formatIndianNumber(totalAmount)}
+              </strong>{' '}
+              to your available limit.
             </span>
           </div>
         </div>
@@ -309,7 +422,13 @@ export default function DeleteConfirmationModal({
             className="btn-delete-confirm-hover"
           >
             <Trash2 size={15} />
-            <span>{loading ? 'Deleting...' : 'Delete Expense'}</span>
+            <span>
+              {loading
+                ? 'Deleting...'
+                : isBulk
+                ? `Delete ${items.length} Expenses`
+                : 'Delete Expense'}
+            </span>
           </button>
         </div>
 

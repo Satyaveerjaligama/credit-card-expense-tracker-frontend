@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import NextLink from 'next/link';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -97,8 +97,12 @@ export default function DashboardPage() {
   const [bannerAlert, setBannerAlert] = useState(null);
   const [transactionToDelete, setTransactionToDelete] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [selectedTransactions, setSelectedTransactions] = useState({});
+  const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false);
+  const [bulkDeleteNotice, setBulkDeleteNotice] = useState(null);
   const [emailSyncing, setEmailSyncing] = useState(false);
   const [emailSyncNotice, setEmailSyncNotice] = useState(null);
+  const selectAllCheckboxRef = useRef(null);
 
   useEffect(() => {
     const trimmed = filters.merchant.trim();
@@ -110,12 +114,14 @@ export default function DashboardPage() {
 
   const handleFilterChange = (nextFilters) => {
     setFilters(nextFilters);
+    setSelectedTransactions({});
     setPage(1);
   };
 
   const handleResetFilters = () => {
     setFilters(INITIAL_FILTERS);
     setDebouncedMerchant('');
+    setSelectedTransactions({});
     setPage(1);
   };
 
@@ -182,6 +188,18 @@ export default function DashboardPage() {
         setTransactions(txnsRes.data);
         setPagination(txnsRes.pagination);
         setFilteredTotalAmount(txnsRes.filteredTotalAmount || 0);
+        setSelectedTransactions((prev) => {
+          if (Object.keys(prev).length === 0) return prev;
+          let changed = false;
+          const next = { ...prev };
+          for (const txn of txnsRes.data) {
+            if (next[txn._id]) {
+              next[txn._id] = txn;
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
       }
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
@@ -216,15 +234,116 @@ export default function DashboardPage() {
     }
   }, [isAuthenticated, fetchDashboardData]);
 
+  const selectedList = useMemo(
+    () => Object.values(selectedTransactions),
+    [selectedTransactions]
+  );
+  const selectedCount = selectedList.length;
+  const selectedTotalAmount = useMemo(
+    () => selectedList.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+    [selectedList]
+  );
+  const selectedOnPageCount = useMemo(
+    () => transactions.filter((txn) => Boolean(selectedTransactions[txn._id])).length,
+    [transactions, selectedTransactions]
+  );
+  const allOnPageSelected =
+    transactions.length > 0 && selectedOnPageCount === transactions.length;
+  const someOnPageSelected = selectedOnPageCount > 0 && !allOnPageSelected;
+
+  useEffect(() => {
+    if (selectAllCheckboxRef.current) {
+      selectAllCheckboxRef.current.indeterminate = someOnPageSelected;
+    }
+  }, [someOnPageSelected]);
+
+  const handleToggleSelectRow = (txn) => {
+    setBulkDeleteNotice(null);
+    setSelectedTransactions((prev) => {
+      const next = { ...prev };
+      if (next[txn._id]) {
+        delete next[txn._id];
+      } else {
+        next[txn._id] = txn;
+      }
+      return next;
+    });
+  };
+
+  const handleToggleSelectAllOnPage = () => {
+    setBulkDeleteNotice(null);
+    setSelectedTransactions((prev) => {
+      const next = { ...prev };
+      if (allOnPageSelected) {
+        transactions.forEach((txn) => {
+          delete next[txn._id];
+        });
+      } else {
+        transactions.forEach((txn) => {
+          next[txn._id] = txn;
+        });
+      }
+      return next;
+    });
+  };
+
+  const handleClearSelection = () => {
+    setSelectedTransactions({});
+  };
+
   const handleConfirmDelete = async () => {
     if (!transactionToDelete) return;
     try {
       setDeleteLoading(true);
-      await api.deleteTransaction(transactionToDelete._id);
+      const deletedId = transactionToDelete._id;
+      await api.deleteTransaction(deletedId);
       setTransactionToDelete(null);
-      fetchDashboardData();
+      setSelectedTransactions((prev) => {
+        if (!prev[deletedId]) return prev;
+        const next = { ...prev };
+        delete next[deletedId];
+        return next;
+      });
+      if (transactions.length === 1 && page > 1) {
+        setPage((p) => Math.max(1, p - 1));
+      } else {
+        fetchDashboardData();
+      }
     } catch (err) {
       alert(err.message || 'Failed to delete transaction');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  const handleConfirmBulkDelete = async () => {
+    const ids = selectedList.map((txn) => txn._id);
+    if (ids.length === 0) return;
+
+    try {
+      setDeleteLoading(true);
+      setBulkDeleteNotice(null);
+      const res = await api.bulkDeleteTransactions(ids);
+      setIsBulkDeleteModalOpen(false);
+      setSelectedTransactions({});
+
+      const remainingOnPage = transactions.filter((txn) => !ids.includes(txn._id)).length;
+      if (remainingOnPage === 0 && page > 1) {
+        setPage((p) => Math.max(1, p - 1));
+      } else {
+        await fetchDashboardData();
+      }
+
+      setBulkDeleteNotice({
+        type: 'success',
+        message: res.message || `Deleted ${ids.length} transactions.`,
+      });
+    } catch (err) {
+      setIsBulkDeleteModalOpen(false);
+      setBulkDeleteNotice({
+        type: 'error',
+        message: err.message || 'Failed to delete selected transactions.',
+      });
     } finally {
       setDeleteLoading(false);
     }
@@ -803,6 +922,104 @@ export default function DashboardPage() {
           billingCycleDay={billingCycleDay}
         />
 
+        {/* Bulk Delete Feedback Notice */}
+        {bulkDeleteNotice && (
+          <div
+            id="bulk-delete-notice"
+            role="status"
+            style={{
+              marginBottom: '1rem',
+              padding: '0.75rem 1rem',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor:
+                bulkDeleteNotice.type === 'error' ? 'var(--rose-50)' : 'var(--sage-50)',
+              border: `1px solid ${
+                bulkDeleteNotice.type === 'error' ? 'var(--rose-200)' : 'var(--sage-200)'
+              }`,
+              color: bulkDeleteNotice.type === 'error' ? 'var(--rose-600)' : 'var(--sage-700)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              fontSize: '0.84rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              {bulkDeleteNotice.type === 'error' ? (
+                <AlertTriangle size={16} />
+              ) : (
+                <CheckCircle2 size={16} />
+              )}
+              <span>{bulkDeleteNotice.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBulkDeleteNotice(null)}
+              aria-label="Dismiss notice"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'inherit',
+                cursor: 'pointer',
+                padding: '0.2rem',
+                display: 'flex',
+                alignItems: 'center',
+              }}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
+        {/* Bulk Selection Action Bar */}
+        {selectedCount > 0 && (
+          <div className="bulk-selection-bar" id="bulk-selection-bar">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+              <span className="badge badge-sage" style={{ fontSize: '0.78rem' }}>
+                {selectedCount} selected
+              </span>
+              <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                Total:{' '}
+                <strong style={{ color: 'var(--text-main)' }}>
+                  {currency}
+                  {formatIndianNumber(selectedTotalAmount)}
+                </strong>
+              </span>
+              {selectedCount > 100 && (
+                <span style={{ fontSize: '0.78rem', color: 'var(--rose-600)', fontWeight: 600 }}>
+                  Max 100 transactions can be deleted at once
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                id="btn-clear-selection"
+                onClick={handleClearSelection}
+                disabled={deleteLoading}
+                className="btn btn-secondary btn-sm"
+              >
+                <X size={13} />
+                <span>Clear Selection</span>
+              </button>
+              <button
+                type="button"
+                id="btn-bulk-delete-selected"
+                onClick={() => {
+                  setTransactionToDelete(null);
+                  setIsBulkDeleteModalOpen(true);
+                }}
+                disabled={deleteLoading || selectedCount > 100}
+                className="btn btn-danger btn-sm"
+              >
+                <Trash2 size={14} />
+                <span>Delete Selected ({selectedCount})</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Transactions Table */}
         <div style={{ position: 'relative' }}>
           {refreshing && !loading && (
@@ -823,6 +1040,19 @@ export default function DashboardPage() {
             <table className="custom-table" id="transactions-table">
               <thead>
                 <tr>
+                  <th className="table-checkbox-col">
+                    <input
+                      ref={selectAllCheckboxRef}
+                      type="checkbox"
+                      id="checkbox-select-all-txns"
+                      className="table-checkbox"
+                      checked={allOnPageSelected}
+                      disabled={loading || transactions.length === 0}
+                      onChange={handleToggleSelectAllOnPage}
+                      aria-label="Select all transactions on this page"
+                      title="Select all on this page"
+                    />
+                  </th>
                   <th>Date</th>
                   <th>Merchant</th>
                   <th>Category</th>
@@ -835,7 +1065,7 @@ export default function DashboardPage() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+                    <td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem' }}>
                         <Loader2 size={16} className="spin-loader" color="var(--sage-600)" />
                         <span>Loading transactions...</span>
@@ -844,7 +1074,7 @@ export default function DashboardPage() {
                   </tr>
                 ) : transactions.length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
                       <CreditCard size={32} color="var(--sage-300)" />
                       <p style={{ fontWeight: 600 }}>
@@ -885,8 +1115,24 @@ export default function DashboardPage() {
                     year: 'numeric',
                   });
 
+                  const isSelected = Boolean(selectedTransactions[txn._id]);
+
                   return (
-                    <tr key={txn._id} id={`txn-row-${txn._id}`}>
+                    <tr
+                      key={txn._id}
+                      id={`txn-row-${txn._id}`}
+                      className={isSelected ? 'table-row-selected' : undefined}
+                    >
+                      <td className="table-checkbox-col">
+                        <input
+                          type="checkbox"
+                          id={`checkbox-select-txn-${txn._id}`}
+                          className="table-checkbox"
+                          checked={isSelected}
+                          onChange={() => handleToggleSelectRow(txn)}
+                          aria-label={`Select expense from ${txn.merchant}`}
+                        />
+                      </td>
                       <td style={{ color: 'var(--text-muted)', fontSize: '0.825rem' }}>{dateStr}</td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -970,7 +1216,10 @@ export default function DashboardPage() {
                             <Pencil size={15} />
                           </button>
                           <button
-                            onClick={() => setTransactionToDelete(txn)}
+                            onClick={() => {
+                              setIsBulkDeleteModalOpen(false);
+                              setTransactionToDelete(txn);
+                            }}
                             className="btn-table-delete"
                             title="Delete expense"
                             aria-label={`Delete expense from ${txn.merchant}`}
@@ -1056,10 +1305,16 @@ export default function DashboardPage() {
 
       {/* Delete Confirmation Modal */}
       <DeleteConfirmationModal
-        isOpen={Boolean(transactionToDelete)}
-        onClose={() => !deleteLoading && setTransactionToDelete(null)}
-        onConfirm={handleConfirmDelete}
-        transaction={transactionToDelete}
+        isOpen={Boolean(transactionToDelete) || isBulkDeleteModalOpen}
+        onClose={() => {
+          if (!deleteLoading) {
+            setTransactionToDelete(null);
+            setIsBulkDeleteModalOpen(false);
+          }
+        }}
+        onConfirm={isBulkDeleteModalOpen ? handleConfirmBulkDelete : handleConfirmDelete}
+        transaction={isBulkDeleteModalOpen ? null : transactionToDelete}
+        transactions={isBulkDeleteModalOpen ? selectedList : []}
         loading={deleteLoading}
         currencySymbol={currency}
       />

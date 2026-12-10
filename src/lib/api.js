@@ -162,6 +162,12 @@ export const api = {
       method: 'DELETE',
     }),
 
+  bulkDeleteTransactions: (ids) =>
+    request('/transactions/bulk-delete', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    }),
+
   parseSMS: (smsData) =>
     request('/transactions/parse-sms', {
       method: 'POST',

@@ -684,6 +684,91 @@ h1, h2, h3, h4, h5, h6 {
   background-color: var(--bg-card-hover);
 }
 
+.custom-table tbody tr.table-row-selected {
+  background-color: var(--sage-50);
+}
+
+.custom-table tbody tr.table-row-selected:hover {
+  background-color: var(--sage-100);
+}
+
+.table-checkbox-col {
+  width: 44px;
+  min-width: 44px;
+  text-align: center;
+  padding-left: 0.75rem !important;
+  padding-right: 0.5rem !important;
+}
+
+.table-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-strong);
+  background-color: var(--bg-control);
+  cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+  vertical-align: middle;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  position: relative;
+}
+
+.table-checkbox:hover:not(:disabled) {
+  border-color: var(--sage-500);
+  box-shadow: 0 0 0 3px rgba(96, 133, 111, 0.14);
+}
+
+.table-checkbox:focus-visible {
+  outline: none;
+  border-color: var(--sage-500);
+  box-shadow: 0 0 0 3px rgba(96, 133, 111, 0.24);
+}
+
+.table-checkbox:checked,
+.table-checkbox:indeterminate {
+  background-color: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+}
+
+.table-checkbox:checked::after {
+  content: '';
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid #FFFFFF;
+  border-bottom: 2px solid #FFFFFF;
+  transform: rotate(-45deg) translate(0.5px, -0.5px);
+}
+
+.table-checkbox:indeterminate::after {
+  content: '';
+  width: 9px;
+  height: 2px;
+  background-color: #FFFFFF;
+  border-radius: 1px;
+}
+
+.table-checkbox:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bulk-selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius-md);
+  background-color: var(--sage-50);
+  border: 1px solid var(--sage-200);
+  animation: fadeIn 0.16s ease forwards;
+}
+
 .btn-table-edit {
   background: transparent;
   border: 1px solid transparent;
